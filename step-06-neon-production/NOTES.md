@@ -45,14 +45,14 @@ Nothing is deployed. I did not create any cloud resource. These are the commands
 # 1. Neon branches: production branch for this step from step 05, and a dev branch from it
 neonctl branches create --project-id <project-id> --name step-06 --parent step-05
 neonctl branches create --project-id <project-id> --name step-06-dev --parent step-06
-neonctl connection-string step-06 --project-id <project-id> --database-name neondb      # owner URL
-neonctl connection-string step-06-dev --project-id <project-id> --database-name neondb
+neonctl connection-string step-06 --project-id <project-id> --database-name neondb --role-name neondb_owner      # owner URL
+neonctl connection-string step-06-dev --project-id <project-id> --database-name neondb --role-name neondb_owner
 
 # 2. Migrations (set STOCKROOM_OWNER_URL in .env to each branch's owner URL in turn)
 npm run db:migrate
 
 # 3. Give the connector a login and a password (in the owner psql session of each branch)
-neonctl psql step-06 --project-id <project-id> --database-name neondb
+neonctl psql <step-06-or-step-06-dev> --project-id <project-id> --database-name neondb --role-name neondb_owner
 #   ALTER ROLE stockroom_step06_connector LOGIN;
 #   \password stockroom_step06_connector
 
