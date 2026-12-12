@@ -1,0 +1,93 @@
+# Step 12: Background Work with Queues — notes
+
+**Live MCP URL:** _not deployed yet — see Deploy below_
+
+## What I built
+
+`bulk_import_orders` takes pasted CSV and returns an import ID. It accepts one order with one product per row and permits up to 500 rows or 24,000 UTF-8 bytes. It requires an owner or admin. `get_import_status` works for the starter and shows saved and failed counts, plus the first ten failed data rows and their reasons. Row numbers start at one after the header.
+
+The Worker stores the import and pending rows in Neon, then sends a message for each group of up to 50 rows. The main and dead-letter consumers run in the same Worker as `/mcp`. Search, widgets, skills and draft orders carry forward.
+
+## Choices I made (and why)
+
+- A Queue lets the tool return once delivery is confirmed. The Worker processes the rows later and Cloudflare can deliver a message more than once. I store the row outcome in the transaction that creates the order. Each delivery locks the import and skips rows already recorded, including rows saved before a crash.
+- Messages carry the tenant envelope, import ID and first row. The consumer reads the actual fields from Neon and matches the stored starter and original request ID before doing any work. I clear the input fields as soon as a row reaches a final state.
+- A bad date, quantity, or company-specific customer or product is a row failure. I use a savepoint to roll back any partial order in that case. A temporary database failure retries the message. The main queue allows four delayed retries. Cloudflare groups up to five messages or waits up to two seconds to dispatch. The dead-letter consumer marks pending rows as failed and has its own retry budget.
+- A queue send can succeed while its reply is lost. If delivery is unclear, the tool gives me the ID. Sending the same CSV with that ID uses the same rows and envelope. A retry with changed text or a different account is refused.
+- File Uploads is an MCP extension draft. Once a client supports it, I would authorize an upload and issue a short-lived pre-signed R2 URL under the company's `org:<orgId>:` key. The tool would take the upload reference, verify ownership and use the same bounded import logic. This build takes text.
+
+## How to run it
+
+Use Node 24.22.1. On this machine I set `TEMP` and `TMP` to `D:\DevCache\tmp`.
+
+```sh
+npm ci
+npm run typecheck
+npm run build:widgets
+npm test
+```
+
+The Postgres tests use PGlite with pgvector, a connector role and forced RLS, with no Docker or remote Neon connection. On a machine with limited memory I run the same Node suite with `npx vitest run --config vitest.postgres.config.ts --maxWorkers=1 --no-file-parallelism --pool=threads`.
+
+For local MCP Inspector, copy `.dev.vars.example` into `.dev.vars` and set a fresh secret. Export the two local Hyperdrive connection strings from the dev branch, optionally set `STOCKROOM_DEV_EMBEDDER=test`, apply D1 migrations with `--local` and run `npm run dev`. Connect to `http://localhost:8787/mcp` over Streamable HTTP. The seeded demo business records must belong to the ID of the signed-in company.
+
+## Deploy
+
+I need a new Worker, auth D1, settings KV, shared and dedicated Hyperdrive configs, a Neon branch and the two queues. Deploy creates the SQLite `UserState` namespace. The Workers AI binding needs no ID.
+
+```sh
+neonctl branches create --project-id <project-id> --name step-12 --parent step-11
+neonctl branches create --project-id <project-id> --name step-12-dev --parent step-12
+neonctl connection-string step-12 --project-id <project-id> --database-name neondb --role-name neondb_owner
+neonctl connection-string step-12 --project-id <project-id> --database-name stockroom_dedicated_1 --role-name neondb_owner
+npm run db:migrate:all
+npx cf auth login
+npx cf d1 create --name learn-mcp-step-12-auth
+npx cf d1 migrations apply "<D1_DATABASE_ID>" --dir ./migrations
+npx cf kv namespaces create --title learn-mcp-step-12-settings
+npx cf queues create --queue-name learn-mcp-step-12-order-imports
+npx cf queues create --queue-name learn-mcp-step-12-order-imports-dlq
+npx cf hyperdrive create --body "$(cat hyperdrive.json)"
+```
+
+I set `STOCKROOM_TENANT_DATABASES` in the ignored `.env` from the two owner URLs before `db:migrate:all`, then repeat on the dev branch with its own URLs. The command applies `0010_order_imports.sql` and grants rights to the step's connector. In owner `psql` on each branch I run `ALTER ROLE stockroom_step12_connector LOGIN;` and `\password stockroom_step12_connector`. I use connector URLs for Hyperdrive and local development.
+
+I make two private Hyperdrive requests from `hyperdrive.example.json` (shared name `learn-mcp-step-12-neon`, dedicated `learn-mcp-step-12-neon-dedicated-1`). Each uses the corresponding direct Neon host and database, with caching disabled. In PowerShell I pass `--body (Get-Content hyperdrive.json -Raw)`. I put the two returned IDs plus D1 and KV IDs in `cloudflare.config.ts`, set the HTTPS `BETTER_AUTH_URL`, and place a fresh secret in the ignored `.dev.vars.production` file.
+
+```sh
+npm run deploy -- --secrets-file .dev.vars.production
+npx cf queues metrics get "<ORDER_IMPORTS_QUEUE_ID>"
+npx cf queues metrics get "<ORDER_IMPORTS_DLQ_ID>"
+npx cf durable-objects namespaces list
+```
+
+After signing in, I get the new organization ID from the `organization` table in D1. I seed it with `STOCKROOM_OWNER_URL` set to the shared branch owner and `npm run db:seed -- "<org-id>" demo-harbor`. For a dedicated company I first insert `(org_id, 'enterprise', 'HYPERDRIVE_DEDICATED_1')` into the D1 `tenants` table, then seed `demo-ridge` using the dedicated database's owner URL. The sample CSV is for the Harbor seed. I keep queue IDs for monitoring since the metrics command takes an ID.
+
+## Submission checklist evidence
+
+| Item | Evidence |
+| --- | --- |
+| Step code and safe config | Source, lockfile and placeholder-only `.dev.vars.example`, `.env.example`, `hyperdrive.example.json` are in this folder. |
+| Queue and dead-letter behavior | `cloudflare.config.ts`, `src/import-consumer.ts` and `test/import-consumer.test.ts`. |
+| Failed rows and retry safety | `test/tenancy/imports.pg.test.ts` and `examples/order-import.csv`. |
+| Tenant isolation and run-time authority | Import tests cover a foreign envelope, a foreign owner, unavailable cross-company references, and removal and demotion during a batch. The privilege and data matrix suites include both import tables. |
+| Deployed `/mcp`, Claude and ChatGPT screenshots, push, tag and form | Pending. The live URL goes above after deploy. |
+| Reflection | Below. |
+
+## Tests
+
+From a clean `npm ci` on Node 24.22.1, typecheck and widget build passed. `npm test` passed **67 Worker, 223 Postgres and 92 widget tests (382 total)** with `VITEST_MAX_WORKERS=1` on this machine. The suite includes all seven new import tests, both queue handlers and the inherited write limit applied to the import tool.
+
+## Tenant isolation
+
+OAuth binds the company to the token. The import ID is matched against the company, starter and captured request ID. Status is scoped to the starter. A row with foreign customer or product IDs cannot resolve those records. The tenant router sets RLS for one Neon transaction. The consumer checks current D1 membership and role per row from the primary database. If rights are lost, it records the reason, closes the pending rows and leaves already committed orders intact.
+
+## Client support
+
+The import uses standard MCP tools. After deploy I will ask both clients to paste `examples/order-import.csv` into `bulk_import_orders`, then to check the returned ID with `get_import_status` until finished. The expected status is one saved row and three failures. I will capture the import and status in `claude.png` and `chatgpt.png`. The inherited company playbook still has its tool fallback where Skills over MCP is unavailable.
+
+## Reflection
+
+- What I learned: a successful order and its import-row receipt should be committed together.
+- What was hard, and how I got past it: a send failure does not tell me whether Cloudflare got the message. I made a retry reuse the exact stored import and envelope.
+- What I will learn next on my own: how to give a client a scoped upload target for large files.
