@@ -1,0 +1,267 @@
+import { env } from "cloudflare:workers";
+import { beforeAll, expect, it } from "vitest";
+import { z } from "zod";
+import { createAuth } from "../src/auth";
+import {
+  authorize, beginConnection, connect, expectJson, finishConnection, http,
+  mcpRequest, origin, path, registerDcr, resource, signup, tool,
+} from "./auth-client";
+
+type Account = Awaited<ReturnType<typeof signup>>;
+
+let owner: Account;
+let colleague: Account;
+let otherStaff: Account;
+let clientId: string;
+let ownerToken: string;
+let ownerRefreshToken: string;
+let colleagueToken: string;
+let colleaguePersonalToken: string;
+
+async function addMembership(account: Account, orgId: string) {
+  await env.AUTH_DB.prepare(`
+    INSERT INTO "member" (id, organizationId, userId, role, createdAt)
+    VALUES (?, ?, ?, 'member', ?)
+  `).bind(crypto.randomUUID(), orgId, account.userId, new Date().toISOString()).run();
+}
+
+beforeAll(async () => {
+  [owner, colleague, otherStaff] = await Promise.all([
+    signup("Amina Sales"), signup("Bilal Sales"), signup("Carmen Sales"),
+  ]);
+  await addMembership(colleague, owner.orgId);
+  await addMembership(owner, colleague.orgId);
+  await addMembership(otherStaff, colleague.orgId);
+
+  clientId = await registerDcr();
+  const ownerGrant = await connect(clientId, owner.cookie, owner.orgId);
+  ownerToken = ownerGrant.access_token;
+  ownerRefreshToken = ownerGrant.refresh_token;
+  colleagueToken = (await connect(clientId, colleague.cookie, owner.orgId)).access_token;
+  colleaguePersonalToken = (await connect(clientId, colleague.cookie, colleague.orgId)).access_token;
+}, 40_000);
+
+it("publishes discovery at the deployed-shaped Worker origin and challenges a missing token", async () => {
+  const unauthorized = await mcpRequest(undefined, "tools/list");
+  expect(unauthorized.status).toBe(401);
+  expect(unauthorized.headers.get("www-authenticate")).toContain(
+    `resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+  );
+  const metadata = await expectJson(await http("/.well-known/oauth-protected-resource/mcp"));
+  expect(metadata).toMatchObject({ resource, authorization_servers: [origin] });
+  expect(await expectJson(await http("/.well-known/oauth-authorization-server"))).toMatchObject({
+    issuer: origin,
+    authorization_endpoint: `${origin}${path}/oauth2/authorize`,
+    token_endpoint: `${origin}${path}/oauth2/token`,
+    registration_endpoint: `${origin}${path}/oauth2/register`,
+    client_id_metadata_document_supported: true,
+    authorization_response_iss_parameter_supported: true,
+    token_endpoint_auth_methods_supported: expect.arrayContaining(["none", "private_key_jwt"]),
+    code_challenge_methods_supported: ["S256"],
+  });
+});
+
+it("opens the signed sign-in page and rejects an altered signed query", async () => {
+  const { response } = await authorize(clientId);
+  const location = response.headers.get("location");
+  expect(response.status).toBe(302);
+  const url = new URL(z.string().parse(location), origin);
+  expect(url.pathname).toBe("/sign-in");
+  expect(await (await http(url.href)).text()).toContain("Sign in to Stockroom");
+  url.searchParams.set("redirect_uri", "https://example.com/invalid");
+  expect((await http(url.href)).status).toBe(400);
+});
+
+it("refuses an unregistered OAuth redirect URI", async () => {
+  const { response } = await authorize(clientId, owner.cookie, "https://example.com/unregistered");
+  const location = response.headers.get("location");
+  if (location) expect(new URL(location, origin).origin).toBe(origin);
+  else expect(response.ok).toBe(false);
+});
+
+it("rejects invalid signatures before MCP dispatch", async () => {
+  const parts = ownerToken.split(".");
+  parts[2] = (parts[2][0] === "A" ? "B" : "A") + parts[2].slice(1);
+  expect((await mcpRequest(parts.join("."), "tools/list")).status).toBe(401);
+});
+
+it("rejects a signed token whose audience is a different resource", async () => {
+  const auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET);
+  const { token } = await auth.api.signJWT({
+    body: {
+      payload: {
+        sub: owner.userId, azp: clientId, stockroom_org_id: owner.orgId, scope: "mcp:sales",
+      },
+      overrideOptions: { jwt: { issuer: origin, audience: `${origin}/another-resource` } },
+    },
+  });
+  expect((await mcpRequest(token, "tools/list")).status).toBe(401);
+});
+
+it("rejects a browser origin outside the Worker", async () => {
+  const response = await http("/mcp", {
+    method: "POST", headers: { origin: "https://unrelated.example", authorization: `Bearer ${ownerToken}` },
+  });
+  expect(response.status).toBe(403);
+  expect(response.headers.get("access-control-allow-origin")).toBeNull();
+});
+
+it("creates the personal company and owner as part of first signup", async () => {
+  expect(await env.AUTH_DB.prepare(`
+    SELECT m.role FROM "member" m JOIN "organization" o ON o.id = m.organizationId
+    WHERE m.userId = ? AND o.id = ?
+  `).bind(owner.userId, owner.orgId).first()).toEqual({ role: "owner" });
+});
+
+it("describes the sales schema and rejects a caller-supplied organization", async () => {
+  expect(await expectJson(await tool(ownerToken, "describe_schema"))).toMatchObject({
+    result: { structuredContent: { tables: expect.arrayContaining([expect.objectContaining({ name: "orders" })]) } },
+  });
+  expect(await expectJson(await tool(ownerToken, "describe_schema", { orgId: colleague.orgId })))
+    .toMatchObject({ result: { isError: true } });
+});
+
+it("keeps the original company when a grant is refreshed after another company was selected", async () => {
+  const tokenResponse = await http(`${path}/oauth2/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: ownerRefreshToken,
+      resource,
+    }),
+  });
+  const { access_token: refreshed } = z.object({ access_token: z.string() })
+    .parse(await expectJson(tokenResponse));
+  const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(
+    atob(refreshed.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0),
+  )));
+  expect(claims.stockroom_org_id).toBe(owner.orgId);
+  expect((await tool(refreshed, "describe_schema")).status).toBe(200);
+});
+
+it("keeps concurrent company choices in the same browser session separate", async () => {
+  const ownFlow = await beginConnection(clientId, owner.cookie, owner.orgId);
+  const otherFlow = await beginConnection(clientId, owner.cookie, colleague.orgId);
+  const ownGrant = await finishConnection(ownFlow);
+  const otherGrant = await finishConnection(otherFlow);
+  for (const [token, company] of [[ownGrant.access_token, owner.orgId], [otherGrant.access_token, colleague.orgId]]) {
+    const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0),
+    )));
+    expect(claims.stockroom_org_id).toBe(company);
+  }
+});
+
+it("lists only the connected company's people with an owner token", async () => {
+  const own = await expectJson(await tool(ownerToken, "list_company_members", { limit: 50 }));
+  expect(own).toMatchObject({
+      result: {
+        structuredContent: {
+          members: expect.arrayContaining([
+            { name: owner.name, role: "owner" }, { name: colleague.name, role: "member" },
+          ]),
+          nextCursor: null,
+        },
+      },
+    });
+  expect(JSON.stringify(own)).not.toContain(otherStaff.name);
+  const response = await tool(colleaguePersonalToken, "list_company_members", { limit: 50 });
+  expect(await expectJson(response)).toMatchObject({
+    result: { structuredContent: { members: expect.arrayContaining([
+      { name: colleague.name, role: "owner" }, { name: otherStaff.name, role: "member" },
+    ]) } },
+  });
+});
+
+it("rejects a regular member's direct call to the admin tool", async () => {
+  expect(await expectJson(await tool(colleagueToken, "list_company_members"))).toMatchObject({
+    result: { isError: true, content: [{ text: expect.stringContaining("403 Forbidden") }] },
+  });
+});
+
+it("enforces a demotion and removal on the next call with the original token", async () => {
+  await env.AUTH_DB.prepare('UPDATE "member" SET role = ? WHERE userId = ? AND organizationId = ?')
+    .bind("admin", colleague.userId, owner.orgId).run();
+  expect(await expectJson(await tool(colleagueToken, "list_company_members"))).toMatchObject({
+    result: { structuredContent: { members: expect.any(Array) } },
+  });
+  await env.AUTH_DB.prepare('UPDATE "member" SET role = ? WHERE userId = ? AND organizationId = ?')
+    .bind("member", colleague.userId, owner.orgId).run();
+  expect(await expectJson(await tool(colleagueToken, "list_company_members"))).toMatchObject({
+    result: { isError: true, content: [{ text: expect.stringContaining("403 Forbidden") }] },
+  });
+  await env.AUTH_DB.prepare('DELETE FROM "member" WHERE userId = ? AND organizationId = ?')
+    .bind(colleague.userId, owner.orgId).run();
+  expect((await tool(colleagueToken, "describe_schema")).status).toBe(403);
+  expect((await mcpRequest(colleagueToken, "resources/list")).status).toBe(403);
+  expect((await tool(colleaguePersonalToken, "describe_schema")).status).toBe(200);
+});
+
+it("lists the production data tools with honest annotations", async () => {
+  const body = z.object({ result: z.object({ tools: z.array(z.object({
+    name: z.string(), annotations: z.record(z.string(), z.unknown()).optional(),
+  })) }) }).parse(await expectJson(await mcpRequest(ownerToken, "tools/list")));
+  const byName = new Map(body.result.tools.map((entry) => [entry.name, entry.annotations]));
+  expect(byName.get("list_orders")).toMatchObject({ readOnlyHint: true });
+  expect(byName.get("get_sales_summary")).toMatchObject({ readOnlyHint: true });
+  expect(byName.get("create_order")).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
+});
+
+it("rejects a company ID or user ID as tool input on every data tool", async () => {
+  const valid = { list_orders: {}, get_sales_summary: { by: "month" },
+    create_order: { customerId: "c1", orderedOn: "2026-01-02", items: [{ productId: "p1", quantity: 1 }] } };
+  for (const [name, args] of Object.entries(valid)) {
+    for (const extra of [{ orgId: colleague.orgId }, { userId: colleague.userId }]) {
+      expect(await expectJson(await tool(ownerToken, name, { ...args, ...extra })), `${name} ${Object.keys(extra)}`)
+        .toMatchObject({ result: { isError: true } });
+    }
+  }
+});
+
+it("rejects malformed paging, dates and quantities before the database is reached", async () => {
+  for (const [name, args] of [
+    ["list_orders", { limit: 500 }], ["list_orders", { cursor: "not-a-cursor" }],
+    ["list_orders", { from: "2026-02-01", through: "2026-01-01" }],
+    ["get_sales_summary", { by: "region" }],
+    ["create_order", { customerId: "c1", orderedOn: "2026-01-02", items: [{ productId: "p1", quantity: 0 }] }],
+    ["create_order", { customerId: "c1", orderedOn: "2026-01-02", items: [] }],
+  ] as const) {
+    expect(await expectJson(await tool(ownerToken, name, args)), name).toMatchObject({ result: { isError: true } });
+  }
+});
+
+it("turns an unreachable database into a recoverable error without echoing the connection details", async () => {
+  const response = await expectJson(await tool(ownerToken, "list_orders", { limit: 5 }));
+  expect(response).toMatchObject({ result: { isError: true, content: [{ text: expect.stringContaining("Could not list orders") }] } });
+  expect(JSON.stringify(response)).not.toMatch(/placeholder|127\.0\.0\.1|postgresql:/);
+});
+
+it("lists the search tools with honest annotations", async () => {
+  const body = z.object({ result: z.object({ tools: z.array(z.object({
+    name: z.string(), annotations: z.record(z.string(), z.unknown()).optional(),
+  })) }) }).parse(await expectJson(await mcpRequest(ownerToken, "tools/list")));
+  const byName = new Map(body.result.tools.map((entry) => [entry.name, entry.annotations]));
+  expect(byName.get("search_sales_policy")).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  expect(byName.get("find_products")).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  expect(byName.get("add_policy_document")).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true });
+});
+
+it("embeds the question without Cloudflare, then reports an unreachable database as a recoverable error", async () => {
+  const response = await expectJson(await tool(ownerToken, "search_sales_policy", { question: "Can I give a discount?" }));
+  expect(response).toMatchObject({ result: { isError: true, content: [{ text: expect.stringContaining("Could not search the policies") }] } });
+  expect(JSON.stringify(response)).not.toMatch(/placeholder|127\.0\.0\.1|postgresql:/);
+});
+
+it("rejects a company ID, a short question and an oversized document on the search tools", async () => {
+  for (const [name, args] of [
+    ["search_sales_policy", { question: "Can I give a discount?", orgId: colleague.orgId }],
+    ["search_sales_policy", { question: "hi" }],
+    ["find_products", { question: "cold", userId: colleague.userId }],
+    ["add_policy_document", { documentId: "returns-policy", title: "Returns", text: "x".repeat(30_001) }],
+    ["add_policy_document", { documentId: "Returns Policy", title: "Returns", text: "1. A." }],
+  ] as const) {
+    expect(await expectJson(await tool(ownerToken, name, args)), name).toMatchObject({ result: { isError: true } });
+  }
+});
