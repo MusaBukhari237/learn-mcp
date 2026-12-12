@@ -212,7 +212,7 @@ export async function renderInvitationPage(request: Request, auth: Auth) {
     return page("Join a Stockroom company", "notice", "", `
       <p>Sign in first. Connect Stockroom from Claude or ChatGPT with the email address you were invited at, which signs you in here. Then open this link again.</p>`);
   }
-  const open = await findOpenInvitation(auth, invitationId, session.user.email);
+  const open = await findOpenInvitation(auth, invitationId, session.user);
   if (!open) return page("Join a Stockroom company", "notice", "", `<p>${escapeHtml(refusal)}</p>`);
   return page("Join a Stockroom company", "accept-invitation", "", `
     <input type="hidden" name="invitationId" value="${escapeHtml(invitationId)}">

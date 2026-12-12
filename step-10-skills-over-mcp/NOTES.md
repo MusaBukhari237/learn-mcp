@@ -87,7 +87,7 @@ Put the IDs in `cloudflare.config.ts` (`…010` and `…120` are placeholders), 
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passes **57 Worker tests, 196 Postgres tests and 92 widget tests (345 in all)**. New in this step: `test/tenancy/skills.pg.test.ts` (37), `test/playbook.test.ts` (11), two in `index.test.ts`, and the new table in the data matrix, the privilege checks and the "no tool takes a company" list.
+From a clean `npm ci` on Node 24.22.1, typecheck and widget build pass, with **58 Worker tests, 196 Postgres tests and 92 widget tests (346 in all)**. I ran the Postgres and widget suites serially on this machine. The invitation regression test covers the Stockroom and Better Auth acceptance endpoints. The skills suite covers routing, caching and the playbook's data boundaries.
 
 ## Tenant isolation
 
