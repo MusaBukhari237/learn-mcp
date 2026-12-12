@@ -96,7 +96,7 @@ Put the IDs in `cloudflare.config.ts` (the `00000000…009` and `…119` values 
 
 ## Tests
 
-From a fresh `npm ci` on Node 24.22.1: `npm run typecheck` has no errors, and `npm test` passes **44 Worker tests, 157 Postgres tests and 92 widget tests (293 in all)**.
+From a fresh `npm ci` on Node 24.22.1: typecheck and widget build pass, with **45 Worker tests, 157 Postgres tests and 92 widget tests (294 in all)**. I ran the Postgres and widget suites serially on this machine. The new Worker test checks that the matching but unverified account is denied by both invitation acceptance endpoints.
 
 The widget tests cover: formatting (USD, JPY, KWD, locale, UTC days, one formatter built once); the shared contracts and per-panel dashboard validation; the orders table (counts agree with rows, sorting, load more, failures, hostile names); the chart (totals, zero-filled months, data table, keyboard, ranking, capped months); the form (receipt only, no receipt, declined, thrown, double submit, validation, focus after success and restart); a real MCP Apps host (theme, locale, style variables, tool results, tool calls); axe; colour contrast of both themes; and the built bundles (self-contained, CSP, size, start without an error).
 

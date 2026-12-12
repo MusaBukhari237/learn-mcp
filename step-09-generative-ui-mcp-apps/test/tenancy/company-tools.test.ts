@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { getPrincipal } from "../../src/tenant";
-import { connect, expectJson, http, mcpRequest, origin, registerDcr, signup, tool } from "../auth-client";
+import { authPost, connect, expectJson, http, mcpRequest, origin, registerDcr, signup, tool } from "../auth-client";
 
 type Account = Awaited<ReturnType<typeof signup>>;
 
@@ -21,6 +21,10 @@ const toolResult = async (response: Response) => {
   }) }).parse(await expectJson(response));
   return { isError: body.result.isError === true, data: body.result.structuredContent, text: JSON.stringify(body.result.content) };
 };
+
+async function verifyFixture(account: Account) {
+  await env.AUTH_DB.prepare('UPDATE "user" SET "emailVerified" = 1 WHERE id = ?').bind(account.userId).run();
+}
 
 const accept = (cookie: string, invitationId: string, from = origin) => http("/accept-invitation", {
   method: "POST", headers: { "content-type": "application/json", cookie, origin: from }, body: JSON.stringify({ invitationId }),
@@ -92,7 +96,20 @@ describe("inviting and joining", () => {
     expect(page).not.toContain("Dana");
   });
 
+  it("refuses an unverified account with the exact invited email on both acceptance endpoints", async () => {
+    const page = await (await http(invitePath, { headers: { cookie: colleague.cookie } })).text();
+    expect(page).toContain("not available for your account");
+    expect(page).not.toContain("Join this company");
+    const invitationId = new URL(invitePath, origin).searchParams.get("id")!;
+    expect((await accept(colleague.cookie, invitationId)).status).toBe(403);
+    expect((await authPost("/organization/accept-invitation", { invitationId }, colleague.cookie)).status).toBe(403);
+    expect(await getPrincipal(env.AUTH_DB, colleague.userId, owner.orgId)).toBeNull();
+    expect(await env.AUTH_DB.prepare('SELECT status FROM "invitation" WHERE id = ?').bind(invitationId).first())
+      .toEqual({ status: "pending" });
+  });
+
   it("refuses everyone but the invited email, with one message for every reason", async () => {
+    await verifyFixture(outsider);
     const wrongPage = await (await http(invitePath, { headers: { cookie: outsider.cookie } })).text();
     const unknownPage = await (await http("/accept-invitation?id=does-not-exist", { headers: { cookie: colleague.cookie } })).text();
     expect(wrongPage).toContain("not available for your account");
@@ -104,7 +121,8 @@ describe("inviting and joining", () => {
     expect((await env.AUTH_DB.prepare('SELECT count(*) AS n FROM "member" WHERE "organizationId" = ?').bind(owner.orgId).first<{ n: number }>())?.n).toBe(1);
   });
 
-  it("lets the invited person join once, and never a second time", async () => {
+  it("lets the verified invitee join once", async () => {
+    await verifyFixture(colleague);
     const page = await (await http(invitePath, { headers: { cookie: colleague.cookie } })).text();
     expect(page).toContain("Join this company");
     expect(page).toContain(colleague.email);
