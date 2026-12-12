@@ -1,0 +1,5 @@
+{
+  "description": "The lowest numbers CI accepts. If a change makes either one drop below this, the build fails. Raise it when retrieval gets better; never lower it to make a failing change pass.",
+  "foundInTopThree": { "found": 10, "of": 10 },
+  "correctAbstentions": { "correct": 2, "of": 2 }
+}
