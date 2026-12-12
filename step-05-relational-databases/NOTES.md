@@ -86,15 +86,15 @@ and connect MCP Inspector over Streamable HTTP at `http://localhost:8787/mcp`.
 
 Create a Neon project, the production branch and a child branch for local
 development. The commands below assume the default Neon database is
-`neondb`.
+`neondb` and assumes the owner role is `neondb_owner`.
 
 ```sh
-neonctl auth
+neonctl login
 neonctl projects create --name stockroom-bootcamp
 neonctl branches create --project-id <project-id> --name step-05
 neonctl branches create --project-id <project-id> --name step-05-dev --parent step-05
-neonctl connection-string step-05 --project-id <project-id> --database-name neondb
-neonctl connection-string step-05-dev --project-id <project-id> --database-name neondb
+neonctl connection-string step-05 --project-id <project-id> --database-name neondb --role-name neondb_owner
+neonctl connection-string step-05-dev --project-id <project-id> --database-name neondb --role-name neondb_owner
 ```
 
 In your terminal, save the selected branch's owner URL as
@@ -103,13 +103,12 @@ branches, using the matching owner URL each time.
 
 ```sh
 npm run db:migrate
-neonctl psql step-05 --project-id <project-id> --database-name neondb
+neonctl psql <step-05-or-step-05-dev> --project-id <project-id> --database-name neondb --role-name neondb_owner
 ```
 
 In the owner psql session, run
 `ALTER ROLE stockroom_step05_connector LOGIN;` and then
-`\password stockroom_step05_connector`. Repeat with `neonctl psql step-05-dev`
-for the dev branch. Use the direct Neon host for each branch, and build
+`\password stockroom_step05_connector`. Repeat for the dev branch using its owner session. Use the direct Neon host for each branch, and build
 its connection URL with the connector username, URL-encoded password,
 `neondb` and `?sslmode=verify-full`.
 
