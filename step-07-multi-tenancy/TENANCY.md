@@ -1,0 +1,84 @@
+# Tenancy decision record
+
+Stockroom's server serves many companies from one deployment. This page records how their data is kept apart, why, and how I proved it.
+
+## The three isolation models
+
+| | Shared tables + row-level security (pool) | Schema per company (bridge) | Database per company (silo) |
+| --- | --- | --- | --- |
+| **Isolation** | Policy in the database on every row. One bug in a query is caught by the policy, but a missing policy on one table is a leak. | Strong by default: a query only sees its schema, until someone forgets `search_path`. | Strongest: a different database, role and password. A misrouted request finds no company's rows at all. |
+| **Cost** | Lowest. One database, one connection pool. | Medium. Thousands of schemas bloat the catalog. | Highest. Each Neon database or project is its own compute and storage, plus one Hyperdrive config each. |
+| **Migrations** | One run. | One run per schema. | One run per database, and one that fails halfway leaves some companies behind. |
+| **Noisy neighbour** | Likely. One company's heavy report slows the others. | Same pool, same problem. | None. A dedicated database has its own compute. |
+| **Backups and restore** | A whole-database restore covers everyone, so restoring one company means copying its rows out. | Dump one schema. | Restore or branch one company alone. |
+| **Compliance** | Hard to promise "your data is never next to anyone else's". | Same. | Easy to promise, and to prove with a separate connection string. |
+| **Fit** | Many small companies on a shared plan. | Few dozen mid-size companies. | A few large customers who pay for it or must comply. |
+
+## Decision
+
+- **Shared tier (default): shared tables with forced row-level security** (step 6). Stockroom's many small distributors share the plan. Every business row has `org_id`. The company is set for one transaction with `set_config('app.tenant_id', $1, true)`, and every query also filters on `org_id`.
+- **Enterprise tier: a dedicated Neon database** behind its own Hyperdrive config, for the large retailer that insists on it. It carries the same schema, the same migrations, the same policies and the same queries. Row-level security stays on inside it, so even a misrouted request sees nothing.
+- **Schema per company: rejected.** It has the cost and migration pain of the database model without its isolation story, and Neon makes a database cheap enough for the few companies that need one.
+
+The two tiers use the same code. A **tenant router** (`src/tenant-router.ts`) is the only place that picks a database. Tools receive a `withCompany(...)` function and never see the tier, the binding or the connection string.
+
+## Where the tenant comes from
+
+1. The user picks a company when they connect. The choice is signed into the token (`stockroom_org_id`). A token speaks for one company for its whole life; there is no switch-company tool (`list_my_companies` tells the user to reconnect).
+2. On **every** request, the Worker reads the user's membership, role and the company's tier from D1 (`getPrincipal`, primary database). A removed member gets a 403 on the next call with the token they already hold, and a demoted admin loses admin tools on the next call.
+3. The result is the tenant context `{ orgId, userId, role, tier, databaseBinding, requestId }`. It is built once and passed to every handler. No tool takes a company or user ID as input, and the strict schemas reject one.
+
+The registry of tiers is the `tenants` table in the auth database (D1), because the server must know the tier before it can open any business database. A company with no row is on the shared tier. A CHECK constraint stops a row from naming the shared binding or a non-Hyperdrive binding.
+
+## Everything that carries the company
+
+| Thing | How it carries the company |
+| --- | --- |
+| Postgres rows | `org_id` column, in every primary and foreign key, plus forced row-level security |
+| Workers KV | keys built by `tenantKey(ctx, ...)`: `org:<orgId>:settings` |
+| Durable Object names | `tenantObjectName(ctx)`: `org:<orgId>:user:<userId>`, or `org:<orgId>` for company-wide state |
+| Queue messages, Workflow params, tasks, events | the `TenantEnvelope` `{ orgId, userId, requestId }`, checked again by `openEnvelope` when it is handled |
+| Logs | the server logs only fixed messages with no company data or rows. Later steps will start log fields with the company, using the same helper |
+| Cached results | the settings cache is per company. Nothing else is cached |
+
+`tenantKey` refuses a part with a colon, so a key part can never reach into another company's namespace. The settings cache expires after 60 seconds (KV's minimum) and is cleared when an admin changes the settings, so a change shows everywhere within a minute at most.
+
+This server has no MCP resources or prompts (they ended with step 3), so there are none to scope. If one is added, it takes the company from the tenant context like the tools.
+
+## Members and invitations
+
+- `invite_member` and `remove_member` are for owners and admins only. They write through Better Auth's database adapter, after checking the caller's role themselves, because the organization plugin's own endpoints expect a signed-in browser session, not this connector's OAuth token.
+- The server **sends no email**. `invite_member` returns a link and the admin gives it to the person. The link carries the invitation ID, which is long and random.
+- The invitee opens the link while signed in on this server's page, and joins only if the signed-in account's email matches the invited one (case-insensitive). The invitation is single use and expires in two days. Every refusal gives the same message.
+- **Limit, written down on purpose.** Accounts here are not email-verified, because nothing is mailed, so the email match is not proof that the person controls that mailbox. What stops a stranger is that they would need the single-use link as well as an account with that exact email. If email sending is added later, accepting must also require a verified email.
+- Removing a member deletes the membership row. Because membership is re-read on every request, they lose access on their next call. An admin cannot remove an owner, nobody can remove themselves, and the last owner cannot be removed.
+
+## Per-company single sign-on
+
+Not built (the step marks it optional). It would use Better Auth's SSO plugin to link one company's OIDC provider to its organization, so staff who sign in through it land in that company as members. The difference from step 4 is that step 4 had one sign-in for everyone, and here each company's provider would be attached to its own organization record.
+
+## How I proved it
+
+The cross-tenant suite is `test/tenancy/` plus the data matrix in `test/postgres/`. It runs on real Postgres (PGlite, WebAssembly) as the `NOBYPASSRLS` connector role, through the real tools and the real router, with a shared database holding two companies and a dedicated database holding a third. See NOTES.md for the numbers.
+
+| Attempt | Where it is tried |
+| --- | --- |
+| Read another company's orders, summaries, questions, designs or schema, in both directions across all three companies | `cross-tenant.pg.test.ts` |
+| Guess another company's customer, product or order IDs as filters | `cross-tenant.pg.test.ts` |
+| Create an order using another company's customer or product | `cross-tenant.pg.test.ts` |
+| Change another company's settings; read its cache key | `cross-tenant.pg.test.ts` |
+| Send `orgId`, `org_id`, `userId`, `tenant` or `tier` as tool input to any tool | `cross-tenant.pg.test.ts` |
+| A query with its `WHERE` clause removed | `data-matrix.pg.test.ts` (row-level security still blocks it) |
+| A request with no company set, on both databases | `data-matrix.pg.test.ts`, `test/postgres/matrix.test.ts` |
+| A shared company routed to the dedicated database, and the reverse | `cross-tenant.pg.test.ts` |
+| A missing or wrong database binding | `helpers.pg.test.ts`, `cross-tenant.pg.test.ts` |
+| Switch to a company the user does not belong to | `company-tools.test.ts` |
+| Use a token after being removed | `company-tools.test.ts`, `index.test.ts` |
+| Invite or accept as the wrong person, twice, after expiry, from another origin | `company-tools.test.ts` |
+| Migrations missing on one tenant database | `migrations.pg.test.ts` |
+
+Every attempt must fail, and the suite fails if one succeeds. The planted bugs from step 6 (a `WITH CHECK (true)` policy, a session-level tenant setting, a query without `org_id`) are still in the matrix tests and still caught.
+
+## Results
+
+From a clean `npm ci` on Node 24.22.1: `npm run typecheck` has no errors and `npm test` passes 122 tests, 75 of them in `test/tenancy/`. Every attempt in the table above fails as it must, and the three planted bugs from step 06 are still caught.
