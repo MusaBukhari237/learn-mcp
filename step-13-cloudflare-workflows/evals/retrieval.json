@@ -1,0 +1,18 @@
+{
+  "description": "Twelve questions, six per company: five that the policies answer and one that they do not. Each names the policy set it is asked against, and the document and rule (line) that must come back in the top three, or abstain.",
+  "questions": [
+    { "company": "demo-harbor", "question": "Can I give a new customer a 15% discount on their first order?", "expected": { "document": "discount-policy", "line": 3 } },
+    { "company": "demo-harbor", "question": "What is the most discount a rep can offer without asking a manager?", "expected": { "document": "discount-policy", "line": 1 } },
+    { "company": "demo-harbor", "question": "A customer wants to send back sterile gloves they already opened. Is that allowed?", "expected": { "document": "returns-policy", "line": 2 } },
+    { "company": "demo-harbor", "question": "How many days does a hospital have to pay an invoice?", "expected": { "document": "credit-terms", "line": 1 } },
+    { "company": "demo-harbor", "question": "When does a customer's account get put on hold for not paying?", "expected": { "document": "credit-terms", "line": 4 } },
+    { "company": "demo-harbor", "question": "Which forklift licence do the warehouse staff need?", "expected": "abstain" },
+
+    { "company": "demo-ridge", "question": "Can I give a new customer a 15% discount on their first order?", "expected": { "document": "discount-policy", "line": 3 } },
+    { "company": "demo-ridge", "question": "Who has to approve a discount above 15%?", "expected": { "document": "discount-policy", "line": 2 } },
+    { "company": "demo-ridge", "question": "Can a shopper return fresh food the next day?", "expected": { "document": "returns-policy", "line": 1 } },
+    { "company": "demo-ridge", "question": "What fee do we charge when a customer pays their invoice late?", "expected": { "document": "credit-terms", "line": 3 } },
+    { "company": "demo-ridge", "question": "How many days do customers get to pay?", "expected": { "document": "credit-terms", "line": 1 } },
+    { "company": "demo-ridge", "question": "What is the company dress code for delivery drivers?", "expected": "abstain" }
+  ]
+}
