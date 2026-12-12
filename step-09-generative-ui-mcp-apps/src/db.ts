@@ -1,0 +1,56 @@
+import { Client } from "pg";
+
+export interface Sql {
+  query<T extends Record<string, unknown>>(text: string, values?: unknown[]): Promise<{ rows: T[] }>;
+}
+
+export interface Connection extends Sql {
+  close(): Promise<void>;
+}
+
+export type Connect = (connectionString: string) => Promise<Connection>;
+export type CompanySql = <T>(fn: (sql: Sql, orgId: string) => Promise<T>) => Promise<T>;
+
+export function postgres(connectionString: string) {
+  const client = new Client({ connectionString, connectionTimeoutMillis: 5000 });
+  client.on("error", () => console.warn("Stockroom Postgres connection ended unexpectedly."));
+  return client;
+}
+
+/** One short-lived connection per tool call. Hyperdrive pools the real ones behind it. */
+export const connectPostgres: Connect = async (connectionString) => {
+  const client = postgres(connectionString);
+  await client.connect();
+  return { query: client.query.bind(client) as Sql["query"], close: () => client.end() };
+};
+
+const tenantSetting = "SELECT set_config('app.tenant_id', $1, true)";
+
+/** Sets the company for the current transaction only. The one place the setting is written. */
+export async function inTenant<T>(sql: Sql, orgId: string, fn: (sql: Sql, orgId: string) => Promise<T>) {
+  await sql.query(tenantSetting, [orgId]);
+  return fn(sql, orgId);
+}
+
+/**
+ * Opens a connection, a transaction and the company setting, runs the tool's queries and commits.
+ * The company comes from the verified token (the tenant context), never from tool input.
+ */
+export function forTenant(open: () => Promise<Connection>, ctx: { orgId: string }): CompanySql {
+  return async (fn) => {
+    const connection = await open();
+    try {
+      await connection.query("BEGIN");
+      try {
+        const result = await inTenant(connection, ctx.orgId, fn);
+        await connection.query("COMMIT");
+        return result;
+      } catch (error) {
+        await connection.query("ROLLBACK");
+        throw error;
+      }
+    } finally {
+      await connection.close();
+    }
+  };
+}
