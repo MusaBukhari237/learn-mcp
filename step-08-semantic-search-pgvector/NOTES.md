@@ -49,10 +49,14 @@ Nothing is deployed and I created no cloud resource. The commands I will run:
 # 1. Neon branches from step 07, then migrations on every tenant database (pgvector is created by the migration)
 neonctl branches create --project-id <project-id> --name step-08 --parent step-07
 neonctl branches create --project-id <project-id> --name step-08-dev --parent step-08
-npm run db:migrate:all        # STOCKROOM_TENANT_DATABASES in .env, as in step 07
+neonctl connection-string step-08 --project-id <project-id> --database-name neondb --role-name neondb_owner
+neonctl connection-string step-08 --project-id <project-id> --database-name stockroom_dedicated_1 --role-name neondb_owner
+neonctl connection-string step-08-dev --project-id <project-id> --database-name neondb --role-name neondb_owner
+neonctl connection-string step-08-dev --project-id <project-id> --database-name stockroom_dedicated_1 --role-name neondb_owner
+npm run db:migrate:all        # run once for each pair of owner URLs in STOCKROOM_TENANT_DATABASES
 
 # 2. Connector login on the new branch, in an owner psql session
-neonctl psql step-08 --project-id <project-id> --database-name neondb
+neonctl psql <step-08-or-step-08-dev> --project-id <project-id> --database-name neondb --role-name neondb_owner
 #   ALTER ROLE stockroom_step08_connector LOGIN;
 #   \password stockroom_step08_connector
 
@@ -61,11 +65,37 @@ npx cf auth login
 npx cf d1 create learn-mcp-step-08-auth
 npx cf d1 migrations apply "<D1_DATABASE_ID>" --dir ./migrations
 npx cf kv namespaces create learn-mcp-step-08-settings
-# Two Hyperdrive configs, caching off, created by me in my own terminal from hyperdrive.json (see step 07)
+# Run once per configuration, using its own hyperdrive.json request
 npx cf hyperdrive create --body "$(cat hyperdrive.json)"
 ```
 
-The `AI` binding in `cloudflare.config.ts` needs no resource ID. **Workers AI is a remote service**: `cf dev` and a deploy both call it for real, and it is billed. Put the IDs from steps above into `cloudflare.config.ts` and deploy with `npx cf deploy --secrets-file .dev.vars.production`. `EMBEDDER=test` is only ever set by the test configuration and by `cf dev` when I ask for it; the deployed Worker has no such binding and uses Workers AI.
+Use `hyperdrive.example.json` for the shared database `neondb`. For the
+dedicated config, use name `learn-mcp-step-08-neon-dedicated-1` and database
+`stockroom_dedicated_1`. Put the direct Neon host and connector password
+in each ignored request file, keep caching disabled, and set different
+IDs in `HYPERDRIVE` and `HYPERDRIVE_DEDICATED_1`.
+In PowerShell use `--body (Get-Content hyperdrive.json -Raw)`.
+
+The `AI` binding in `cloudflare.config.ts` needs no resource ID. **Workers AI is a remote service**: `cf dev` and a deploy both call it for real, and it is billed. Put the IDs from the steps above into `cloudflare.config.ts` and set `BETTER_AUTH_URL` to the HTTPS origin of `learn-mcp-step-08`. Put a fresh `BETTER_AUTH_SECRET` in the ignored `.dev.vars.production`, then run `npx cf deploy --secrets-file .dev.vars.production`. `EMBEDDER=test` is only ever set by the test configuration and by `cf dev` when I ask for it; the deployed Worker has no such binding and uses Workers AI.
+
+After the first sign-in for each demo company, use the auth database to
+look up their organization IDs. Register the enterprise company in the
+D1 `tenants` table.
+
+```sh
+npx cf d1 query "<D1_DATABASE_ID>" --sql "SELECT id, name FROM organization"
+npx cf d1 query "<D1_DATABASE_ID>" --sql "INSERT INTO tenants (org_id, tier, database_binding) VALUES ('<enterprise-org-id>', 'enterprise', 'HYPERDRIVE_DEDICATED_1')"
+```
+
+With the matching owner URL in `STOCKROOM_OWNER_URL`, run
+`npm run db:seed -- "<organization-id>" demo-harbor` for the shared company
+and `npm run db:seed -- "<enterprise-org-id>" demo-ridge` for the dedicated company.
+
+For the invitation demo, verify the invitee's mailbox through an existing
+trusted channel first. In the operator's D1 console, record that check on
+the exact account with `UPDATE "user" SET "emailVerified" = 1 WHERE id =
+'<verified-user-id>' AND email = '<verified-email>';`. The Worker sends
+no verification or invitation mail. The invitee then opens the admin's link.
 
 **Loading the policies.** I create a Workers AI API token in the dashboard (Workers AI permission only), put `WORKERS_AI_ACCOUNT_ID` and `WORKERS_AI_API_TOKEN` in the ignored `.env` (not `CLOUDFLARE_API_TOKEN`, which `cf` would also read), then for each company, with that company's database owner URL as `STOCKROOM_OWNER_URL`:
 
@@ -84,7 +114,7 @@ npm run embed -- "<enterprise-organization-id>" demo-ridge     # against the ded
 | --- | --- |
 | Code in this folder, no secrets | `.dev.vars.example` and `.env.example` hold placeholders. The Workers AI token goes in an ignored `.env`. |
 | Deployed, `/mcp` works | Pending. Commands in Deploy. |
-| `evals/retrieval.json` runs in CI; found-in-top-three, abstentions and threshold recorded | `test/postgres/retrieval.test.ts` runs it in `npm test`. Numbers in Retrieval results below. |
+| Retrieval gate, top-three results, abstentions and threshold | `test/postgres/retrieval.test.ts` runs in `npm test`. The GitHub Actions template in `ci/retrieval.yml` can be activated by placing it in the fork root's `.github/workflows/`. Results are below. |
 | Passages and embeddings under forced RLS; one company's search never returns another's passage | `test/postgres/privileges.test.ts`, `matrix.test.ts` and `test/tenancy/search.pg.test.ts` |
 | Claude and ChatGPT with screenshots | Pending until deployed. |
 | Defence video | Pending. To be recorded after deploy. |
@@ -103,11 +133,15 @@ With the deterministic test embedder at threshold 0.30 (the run CI makes): **10 
 - **15 passages (the demo data):** `Seq Scan on policy_passages`, cost 1.23. The planner ignores the HNSW index: reading 15 rows is cheaper. With sequential scans switched off it used the primary-key index on `org_id`, not HNSW.
 - **1,515 passages:** `Index Scan using policy_passages_embedding_hnsw ... Order By: (embedding <=> ...)` with `Filter: (org_id = ...)`. At this size the index starts to win. The filter shows the post-filtering issue the iterative scan setting handles.
 - **Size:** 1,515 passages took 8.4 MB of table and 12 MB of HNSW index, about 13.5 KB per passage, so roughly 13 MB per 1,000 and 1.3 GB per 100,000.
-- **Workers AI cost:** I did not look up the current price. The bill is input tokens times the price per million tokens. A rule is about 30 tokens, so embedding 1,000 passages is about 30,000 tokens, and each question is a few tokens. Check the rate on Cloudflare's Workers AI pricing page. The deterministic embedder costs nothing.
+- **Workers AI cost.** At about 30 tokens per passage, 1,000 passages use
+roughly 30,000 input tokens. At Cloudflare's listed $0.0118 per million
+tokens, the embedding call would cost about $0.00035 before any included
+allowance. Postgres storage and embedding search questions are separate.
+[Cloudflare bge-m3 model pricing](https://developers.cloudflare.com/workers-ai/models/bge-m3/)
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passes **43 Worker tests and 117 Postgres tests (160 in all)**.
+From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passes **44 Worker tests and 117 Postgres tests (161 in all)**. The local production build also passed.
 
 ## Tenant isolation
 

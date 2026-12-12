@@ -49,8 +49,8 @@ This server has no MCP resources or prompts (they ended with step 3), so there a
 
 - `invite_member` and `remove_member` are for owners and admins only. They write through Better Auth's database adapter, after checking the caller's role themselves, because the organization plugin's own endpoints expect a signed-in browser session, not this connector's OAuth token.
 - The server **sends no email**. `invite_member` returns a link and the admin gives it to the person. The link carries the invitation ID, which is long and random.
-- The invitee opens the link while signed in on this server's page, and joins only if the signed-in account's email matches the invited one (case-insensitive). The invitation is single use and expires in two days. Every refusal gives the same message.
-- **Limit, written down on purpose.** Accounts here are not email-verified, because nothing is mailed, so the email match is not proof that the person controls that mailbox. What stops a stranger is that they would need the single-use link as well as an account with that exact email. If email sending is added later, accepting must also require a verified email.
+- The invitee opens the link while signed in on this server's page, and joins only if the signed-in account has a verified email that matches the invited one (case-insensitive). The invitation is single use and expires in two days. Every refusal gives the same message.
+- The Worker does not deliver verification mail. For the bootcamp demo, the account operator verifies mailbox ownership separately and records it in D1 before the invitee opens the link. Both the Stockroom page and Better Auth enforce the verified-email check.
 - Removing a member deletes the membership row. Because membership is re-read on every request, they lose access on their next call. An admin cannot remove an owner, nobody can remove themselves, and the last owner cannot be removed.
 
 ## Per-company single sign-on

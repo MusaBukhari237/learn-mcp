@@ -53,7 +53,10 @@ export function buildAuth(
     rateLimit: { enabled: true, storage: "database" },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     plugins: [
-      organization({ allowUserToCreateOrganization: false }),
+      organization({
+        allowUserToCreateOrganization: false,
+        requireEmailVerificationOnInvitation: true,
+      }),
       jwt({ disableSettingJwtHeader: true, jwt: { issuer: origin } }),
       mcp({
         resource,
