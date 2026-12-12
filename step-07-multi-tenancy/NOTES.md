@@ -22,7 +22,7 @@ I made the step 06 sales server multi-tenant by design.
 - **A binding name in the registry, not a connection string.** A CHECK constraint in D1 and a pattern in the Worker both limit it to `HYPERDRIVE_[A-Z0-9_]+` and never plain `HYPERDRIVE`. A wrong name fails closed with a generic error.
 - **The dedicated database keeps row-level security and the `org_id` filters.** The queries are identical, so a misrouted request sees nothing. A test sends a shared company to the dedicated database and the reverse.
 - **No tool takes a company or user ID.** Members are named by email. Strict schemas reject any extra key, and a test sends `orgId`, `org_id`, `userId`, `tenant` and `tier` to all eight data tools.
-- **Invitations without email.** The server sends none. `invite_member` returns a link; the invitee opens it while signed in, and the signed-in email must match. Accounts are not email-verified, so the limit is written in TENANCY.md.
+- **Invitations without email.** The admin shares the link, and the invitee signs in with a verified email matching the invitation. Both the Stockroom page and Better Auth enforce that check.
 - **Writes through Better Auth's database adapter** (`auth.$context.adapter`), after the tool checks the caller's role, because the organization plugin's endpoints need a browser session, not this connector's token.
 - **Tests inject the database.** `buildServer()` takes a `withCompany` function, so the cross-tenant suite can run the real tools against PGlite through an in-memory MCP client. Miniflare cannot reach PGlite, so the D1 and OAuth tests stay in the Worker project.
 - **Demo data per database.** Migration 0001 seeds only the demo companies named in `stockroom.demo_orgs`, so a dedicated database holds only its own company. Without the setting it seeds both, as before.
@@ -50,16 +50,18 @@ Nothing is deployed and I created no cloud resource. Placeholder IDs are in `clo
 ```sh
 # 1. Neon: branches for this step, and a separate database for the enterprise company
 neonctl branches create --project-id <project-id> --name step-07 --parent step-06
+neonctl databases create --project-id <project-id> --branch step-07 --name stockroom_dedicated_1 --owner-name neondb_owner
 neonctl branches create --project-id <project-id> --name step-07-dev --parent step-07
-neonctl databases create --project-id <project-id> --branch step-07 --name stockroom_dedicated_1   # check --help for the owner flag
-neonctl connection-string step-07 --project-id <project-id> --database-name neondb
-neonctl connection-string step-07 --project-id <project-id> --database-name stockroom_dedicated_1
+neonctl connection-string step-07 --project-id <project-id> --database-name neondb --role-name neondb_owner
+neonctl connection-string step-07 --project-id <project-id> --database-name stockroom_dedicated_1 --role-name neondb_owner
+neonctl connection-string step-07-dev --project-id <project-id> --database-name neondb --role-name neondb_owner
+neonctl connection-string step-07-dev --project-id <project-id> --database-name stockroom_dedicated_1 --role-name neondb_owner
 
 # 2. Migrations on every tenant database (owner URLs in .env as STOCKROOM_TENANT_DATABASES)
-npm run db:migrate:all
+npm run db:migrate:all   # once per branch, with that branch's pair of owner URLs
 
 # 3. Connector login, once per branch, in an owner psql session (it applies to both databases)
-neonctl psql step-07 --project-id <project-id> --database-name neondb
+neonctl psql <step-07-or-step-07-dev> --project-id <project-id> --database-name neondb --role-name neondb_owner
 #   ALTER ROLE stockroom_step07_connector LOGIN;
 #   \password stockroom_step07_connector
 
@@ -81,6 +83,12 @@ npx cf d1 query "<D1_DATABASE_ID>" --sql "INSERT INTO tenants (org_id, tier, dat
 
 Then I seed its data into the dedicated database only, with that database's owner URL as `STOCKROOM_OWNER_URL`: `npm run db:seed -- "<org-id>" demo-ridge`. A shared company is seeded the same way against `neondb`. The shared branch still holds the step 05 demo companies as demo data.
 
+For the invitation demo, verify the invitee's mailbox through an existing
+trusted channel first. In the operator's D1 console, record that check on
+the exact account with `UPDATE "user" SET "emailVerified" = 1 WHERE id =
+'<verified-user-id>' AND email = '<verified-email>';`. The Worker sends
+no verification or invitation mail. The invitee then opens the admin's link.
+
 **Which database a company's queries reached.** `npx cf hyperdrive get <id>` on each config, and the Hyperdrive page of the dashboard: after the enterprise user lists orders, query counts rise on the dedicated config only; after a shared user does, on the shared one. A second check is the row count of a new order: `create_order` as the enterprise user adds a row to `stockroom_dedicated_1` and none to `neondb`.
 
 **Prompts to try, as two users in different companies:** "Which companies am I in?", "List my 5 newest orders", "Show my company settings", "Change the currency to EUR" (refused for a member, accepted for an admin), "Invite someone@example.com as a member" (admin), "List orders for customer <an ID from the other company>" (finds nothing), then disconnect and reconnect and choose the second company. I will test the company picker on the deployed server with a user who belongs to two companies, because it can loop once deployed.
@@ -98,7 +106,7 @@ Then I seed its data into the dedicated database only, with that database's owne
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passes **40 Worker tests and 82 Postgres tests (122 in all)**. Of these, 75 are the tenancy suite in `test/tenancy/`.
+From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passes **41 Worker tests and 82 Postgres tests (123 in all)**. Of these, 76 are the tenancy suite in `test/tenancy/`.
 
 ## Tenant isolation
 
