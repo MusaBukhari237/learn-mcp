@@ -1,0 +1,2 @@
+BETTER_AUTH_SECRET=replace-me-with-openssl-rand-base64-32
+DATABASE_URL=replace-with-read-only-neon-connection-string
