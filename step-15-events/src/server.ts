@@ -15,6 +15,7 @@ import { tasksExtension } from "./tasks";
 import { registerWidgetResources } from "./widget-resources";
 import { registerSearchTools } from "./search-tools";
 import { registerSalesTools } from "./sales-tools";
+import type { FindReportPrincipal } from "./report-data";
 import type { TenantContext } from "./tenant";
 import type { UserStateClient } from "./user-state-client";
 import { limitWriteTools } from "./write-limit";
@@ -32,12 +33,13 @@ export interface ServerDeps {
   /** Publishes the outbox after an order is saved. Never fails the call that made the order. */
   announce: Announce;
   reportWorkflow: ReportWorkflow;
+  findReportPrincipal: FindReportPrincipal;
   /** Tools that need the auth database (members, invitations). Absent in database-only tests. */
   registerMembership?: (server: McpServer) => void;
 }
 
 // One server per request, built from the tenant context. The tenant is fixed here, once.
-export function buildServer({ ctx, withCompany, cache, embedder, userState, importQueue, announce, reportWorkflow, registerMembership }: ServerDeps) {
+export function buildServer({ ctx, withCompany, cache, embedder, userState, importQueue, announce, reportWorkflow, findReportPrincipal, registerMembership }: ServerDeps) {
   const server = new McpServer({ name: "learn-mcp-step-15", version: "1.0.0" }, {
     // The server says which extensions it speaks. A task is only ever returned to a client that says it understands tasks.
     capabilities: { tools: { listChanged: false }, extensions: { [tasksExtension]: {}, [eventsExtension]: { listChanged: false } } },
@@ -50,7 +52,7 @@ export function buildServer({ ctx, withCompany, cache, embedder, userState, impo
   registerDraftTools(server, ctx, withCompany, userState, announce);
   registerEventTools(server, ctx, withCompany, cache);
   registerImportTools(server, ctx, withCompany, importQueue);
-  registerReportTools(server, ctx, withCompany, reportWorkflow, cache);
+  registerReportTools(server, ctx, withCompany, reportWorkflow, cache, findReportPrincipal);
   registerSettingsTools(server, ctx, withCompany, cache);
   registerPlaybookTools(server, ctx, withCompany);
   attachSkills(server, withCompany);

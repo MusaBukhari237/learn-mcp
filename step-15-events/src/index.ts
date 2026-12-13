@@ -2,7 +2,7 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "agents/mcp/server";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
-import { authBasePath, configuredOrigin, createAuth, salesScope } from "./auth";
+import { configuredOrigin, createAuth, isPublicAuthPath, salesScope } from "./auth";
 import { authUiScript, isAuthPage, renderAuthPage, renderInvitationPage, selectCompany } from "./auth-pages";
 import { registerCompanyTools } from "./company-tools";
 import { getSettings } from "./company-settings";
@@ -55,6 +55,7 @@ const handler = createMcpHandler(({ authInfo }) => {
       }
     },
     reportWorkflow: env.SALES_REPORT,
+    findReportPrincipal: (userId) => getPrincipal(env.AUTH_DB, userId, ctx.orgId),
     registerMembership: (server) => registerCompanyTools(
       server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET), origin,
     ),
@@ -85,7 +86,7 @@ export default {
     if (request.method === "GET" && path === "/auth-ui.js") return authUiScript();
 
     const mcp = path === "/mcp";
-    const authApi = path.startsWith(`${authBasePath}/`) || discoveryPaths.has(path);
+    const authApi = isPublicAuthPath(path) || discoveryPaths.has(path);
     const authPage = request.method === "GET" && isAuthPage(path);
     const companySelection = request.method === "POST" && path === "/select-company";
     const invitationPage = request.method === "GET" && path === "/accept-invitation";
@@ -110,7 +111,7 @@ export default {
     if (invitationPage) return renderInvitationPage(request, auth);
     if (invitationAccept) {
       if (request.headers.get("Origin") !== origin) return new Response("Forbidden", { status: 403 });
-      return acceptInvitation(auth, request);
+      return acceptInvitation(env.AUTH_DB, auth, request);
     }
 
     const browserOrigin = request.headers.get("Origin");
@@ -138,6 +139,7 @@ export default {
       if (eventsAnswer) return eventsAnswer;
       const taskAnswer = await handleTaskRequest(verifiedRequest, {
         ctx, withCompany, workflow: env.SALES_REPORT,
+        findPrincipal: (userId) => getPrincipal(env.AUTH_DB, userId, orgId),
         isMember: async (userId) => (await getPrincipal(env.AUTH_DB, userId, orgId)) !== null,
         currency: async () => (await getSettings(ctx, withCompany, env.SETTINGS_KV)).settings.currency,
         userState: userStateFor(exports.UserState, ctx),

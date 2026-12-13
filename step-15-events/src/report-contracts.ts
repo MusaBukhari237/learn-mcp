@@ -35,4 +35,4 @@ export type ReportConfirmation = z.infer<typeof reportConfirmation>;
 
 export const startReportOutput = z.object({ runId: z.uuid(), delivery: z.enum(["started", "uncertain", "already_started"]) });
 export const reportStatusOutput = reportStatusResult;
-export const approveReportOutput = z.object({ runId: z.uuid(), delivery: z.enum(["sent", "uncertain", "published"]) });
+export const approveReportOutput = z.object({ runId: z.uuid(), delivery: z.enum(["sent", "failed", "published"]) });

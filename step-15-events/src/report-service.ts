@@ -1,7 +1,7 @@
 import type { ReportStatusResult } from "./contracts";
 import type { CompanySql } from "./db";
-import type { ReportApproval, ReportConfirmation, ReportParams } from "./report-contracts";
-import { prepareReport, readReportStatus } from "./report-data";
+import { approvalEvent, type ReportApproval, type ReportConfirmation, type ReportParams } from "./report-contracts";
+import { approvalDeliveryFailure, failApprovalDelivery, prepareReport, readReportStatus, recordApproval, type FindReportPrincipal } from "./report-data";
 import { toEnvelope, type TenantContext } from "./tenant";
 
 /** The part of a Workflow binding the report code uses, so tests can pass a plain object. */
@@ -12,6 +12,36 @@ export interface ReportWorkflow {
     sendEvent(event: { type: string; payload: ReportApproval | ReportConfirmation }): Promise<void>;
     terminate(): Promise<void>;
   }>;
+}
+
+export async function approveReport(
+  withCompany: CompanySql, workflow: ReportWorkflow, ctx: TenantContext, runId: string, findPrincipal: FindReportPrincipal,
+) {
+  const approval = await recordApproval(withCompany, runId, ctx, findPrincipal);
+  if (!approval) return null;
+  if (approval.phase === "published") return { delivery: "published" as const };
+  if (approval.phase === "refused") {
+    await workflow.get(runId).then((instance) => instance.terminate()).catch(() => undefined);
+    return { delivery: "failed" as const, reason: approval.reason };
+  }
+  let instance: Awaited<ReturnType<ReportWorkflow["get"]>> | undefined;
+  try {
+    instance = await workflow.get(runId);
+    await instance.sendEvent({ type: approvalEvent, payload: approval.payload });
+  } catch {
+    // A delivery error can arrive after the event was accepted. Commit the
+    // terminal phase first so that a late event cannot publish this report.
+    const result = await failApprovalDelivery(withCompany, runId, approval.payload.approvalId);
+    if (result.stopped) await instance?.terminate().catch(() => undefined);
+    if (result.phase === "published") {
+      return { delivery: "published" as const };
+    }
+    if (result.phase === "failed") {
+      return { delivery: "failed" as const, reason: approvalDeliveryFailure };
+    }
+    return { delivery: "stopped" as const };
+  }
+  return { delivery: "sent" as const };
 }
 
 export interface StartedReport {

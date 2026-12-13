@@ -1,3 +1,4 @@
+import { savePlaybook } from "../../src/playbook";
 import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { valuesOf } from "../postgres/matrix";
@@ -287,5 +288,20 @@ describe("caching", () => {
     expect(harborBook.result!.contents[0].text).not.toBe(ridgeBook.result!.contents[0].text);
     expect(harborBook.result!.cacheScope).toBe("private");
     expect(ridgeBook.result!.cacheScope).toBe("private");
+  });
+});
+
+it("preserves independent playbook edits and honors an explicit clear when updates overlap", async () => {
+  const { orgId, userId } = people.harborAdmin;
+  await world.shared.transaction(async (sql) => {
+    await Promise.all([
+      savePlaybook(sql, orgId, userId, { monthlyTargetCents: null }),
+      savePlaybook(sql, orgId, userId, { signOffSteps: ["Operations approves the review."] }),
+    ]);
+  });
+  const result = await world.call(people.harborAdmin, "get_company_playbook");
+  expect(result.data?.playbook).toMatchObject({
+    monthlyTargetCents: null, signOffSteps: ["Operations approves the review."], revision: 3,
+    productTerms: expect.arrayContaining([expect.objectContaining({ product: "Packing tape" })]),
   });
 });
