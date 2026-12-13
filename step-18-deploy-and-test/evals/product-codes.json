@@ -1,0 +1,8 @@
+{
+  "description": "Three questions that name a product code. Used to compare search by words with search by meaning (see NOTES.md). Not part of the CI baseline.",
+  "questions": [
+    { "company": "demo-harbor", "question": "harbor-tape", "expected": "harbor-tape" },
+    { "company": "demo-ridge", "question": "ridge-cooler", "expected": "ridge-cooler" },
+    { "company": "demo-harbor", "question": "H-COOLER carrier", "expected": "harbor-cooler" }
+  ]
+}

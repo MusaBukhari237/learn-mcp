@@ -1,0 +1,51 @@
+.orders,.accounts {padding:0}
+:is(.orders,.accounts) .heading {padding:16px var(--pad)}
+table {width:100%;border-spacing:0;font-size:13px;text-align:left}
+th,td {padding:13px 8px;border-top:1px solid var(--rule);font-weight:400;vertical-align:middle}
+tr>:first-child {padding-left:var(--pad)}
+tr>:last-child {padding-right:var(--pad);text-align:right;font-weight:550}
+thead th,thead th:last-child {background:var(--soft);color:var(--muted);padding-block:10px;font-size:12px;font-weight:500}
+tbody th {font-weight:550}
+tbody tr:last-child>:first-child {border-bottom-left-radius:var(--radius)}
+tbody tr:last-child>:last-child {border-bottom-right-radius:var(--radius)}
+.orders thead th {padding-block:3px}
+.orders thead button {font:inherit;justify-content:flex-start;gap:3px}
+.orders thead button:hover,.orders thead [aria-sort] {color:var(--text)}
+.orders thead th:last-child button {flex-direction:row-reverse}
+.orders thead th:not([aria-sort]) svg {opacity:.65}
+.orders .c-orderId {width:16%}
+.c-orderedOn {color:var(--muted);white-space:nowrap}
+.orders td:last-child,.accounts td {white-space:nowrap}
+.orders .heading small {margin-top:2px}
+.more {border-top:1px solid var(--rule);padding:11px var(--pad);display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.more button {border:1px solid var(--rule);border-radius:8px;padding:0 12px;font-size:12px;font-weight:550}
+.more button:hover:not(:disabled) {background:var(--soft)}
+.more .error {margin:0;font-size:12px}
+.more .spinner {height:12px;width:12px}
+.pager {border-top:1px solid var(--rule);padding:11px var(--pad);font-size:12px;color:var(--muted)}
+.pager .switch {padding:0;gap:6px;background:transparent}
+.pager button,.mobileSort button,.mobileSort select {border:1px solid var(--rule);border-radius:8px}
+.pager button:hover:not(:disabled) {background:var(--soft)}
+.mobileMeta,.mobileSort {display:none}
+.accounts :is(td,th):not(:first-child) {text-align:right}
+.account {gap:10px}
+.monogram {display:grid;place-items:center;flex:none;width:30px;aspect-ratio:1;border-radius:9px;font-size:11px;
+  color:color-mix(in srgb,var(--series) 37%,var(--text));background:color-mix(in srgb,var(--series) 14%,var(--paper));font-weight:650}
+@container (max-width:570px) {
+  .orders table {table-layout:fixed}
+  .orders .c-orderId,.orders .c-orderedOn {display:none}
+  .orders .c-total {width:34%}
+  .mobileMeta {display:block;padding-top:2px;font-size:11px}
+  .mobileSort {display:flex;gap:5px}
+  .mobileSort select {background:var(--paper);padding:0 4px;font-size:12px}
+  .orders thead button svg {display:none}
+  th,td {padding:11px 4px;font-size:12px}
+  .orders td:last-child,.accounts td {white-space:normal}
+  .monogram {width:24px;font-size:10px;border-radius:7px}
+  .account {gap:7px}
+  :is(.orders,.accounts) .heading {padding-block:12px}
+}
+@container (max-width:330px) {
+  .account .monogram {display:none}
+  .badge {white-space:normal}
+}

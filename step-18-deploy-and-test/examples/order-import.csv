@@ -1,0 +1,5 @@
+customer_id,ordered_on,product_id,quantity
+harbor-customer,2026-01-15,harbor-tape,2
+harbor-customer,2026-01-15,harbor-tape,0
+harbor-customer,2026-01-15,missing-product,1
+harbor-customer,not-a-date,harbor-tape,1
