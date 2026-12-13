@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { monthCount, reportFinished, type ReportPhase, type ReportStatusResult } from "./contracts";
 import type { CompanySql } from "./db";
-import { approvalEvent, confirmationEvent, generateReportInput } from "./report-contracts";
-import { cancelIfStarterGone, cancelTask, readTask, recordApproval, recordConfirmation, type TaskRow } from "./report-data";
-import { runtimeStopped, startReport, type ReportWorkflow } from "./report-service";
+import { confirmationEvent, generateReportInput } from "./report-contracts";
+import { cancelIfStarterGone, cancelTask, readTask, recordConfirmation, type FindReportPrincipal, type TaskRow } from "./report-data";
+import { approveReport, runtimeStopped, startReport, type ReportWorkflow } from "./report-service";
 import { canAdminister, type TenantContext } from "./tenant";
 import { toolError } from "./tool-result";
 import type { UserStateClient } from "./user-state-client";
@@ -37,6 +37,7 @@ export interface TaskDeps {
   ctx: TenantContext;
   withCompany: CompanySql;
   workflow: ReportWorkflow;
+  findPrincipal: FindReportPrincipal;
   /** Is this user a member of the caller's company right now? Read from the auth database, not remembered. */
   isMember(userId: string): Promise<boolean>;
   currency(): Promise<string>;
@@ -190,14 +191,10 @@ export async function updateTask(deps: TaskDeps, params: unknown) {
         await stop(deps, row.runId, "A company owner or admin chose not to publish the report.");
         continue;
       }
-      const approval = await recordApproval(deps.withCompany, row.runId, ctx);
+      const approval = await approveReport(deps.withCompany, deps.workflow, ctx, row.runId, deps.findPrincipal);
       if (!approval) throw new TaskError(invalidParams, "This account cannot approve this report.");
-      if (approval.phase === "published") continue;
-      try {
-        await (await run()).sendEvent({ type: approvalEvent, payload: approval.payload });
-      } catch {
-        throw new TaskError(-32603, "The approval was recorded but could not be delivered. Send it again.");
-      }
+      if (approval.delivery === "stopped") throw new TaskError(invalidParams, "The report has already stopped. Check its status for the reason.");
+      // The input is handled. tasks/get returns the durable outcome, including a delivery failure.
     }
     // A key that is not outstanding (never issued, or already answered) is ignored, as the extension asks.
   }

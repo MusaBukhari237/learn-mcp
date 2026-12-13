@@ -11,10 +11,10 @@ export interface ImportProducer {
 
 export function registerImportTools(server: McpServer, ctx: TenantContext, withCompany: CompanySql, queue: ImportProducer) {
   server.registerTool("bulk_import_orders", {
-    description: "Queue a small CSV of confirmed orders for your company (owner or admin only). Each data row becomes a separate order with one product. Use get_import_status with the returned ID. If delivery is uncertain, retry with the same CSV and importId.",
+    description: "Queue a small CSV of confirmed orders for your company (owner or admin only). Each data row becomes a separate order with one product. Use get_import_status with the returned ID. Choose an idempotencyKey UUID before the first confirmed import and keep it. Retry a lost or uncertain result with the same key and identical CSV.",
     inputSchema: importInput,
     outputSchema: startImportResult,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, (input) => recover(async () => {
     if (!canAdminister(ctx)) return toolError("Only company owners and admins can import orders.");
     let records: string[][];
@@ -26,8 +26,8 @@ export function registerImportTools(server: McpServer, ctx: TenantContext, withC
     }
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.csv));
     const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    const job = await prepareImport(withCompany, toEnvelope(ctx), input.importId, hash, records);
-    if (!job) return toolError("That import is unavailable for this account and CSV. Check the import ID and the original CSV.");
+    const job = await prepareImport(withCompany, toEnvelope(ctx), input, hash, records);
+    if (!job) return toolError("That import is unavailable for this account and CSV. Check the original idempotency key or import ID and use the identical CSV.");
     const { importId, tenant } = job;
     const totalRows = records.length;
     if (job.finished) return toolResult({ importId, totalRows, delivery: "finished" as const }, "This import has ended. Check its status.");
@@ -38,7 +38,7 @@ export function registerImportTools(server: McpServer, ctx: TenantContext, withC
       await queue.sendBatch(batch);
     } catch {
       return toolResult({ importId, totalRows, delivery: "uncertain" as const },
-        `Delivery for import ${importId} could not be confirmed. Check its status or send the same CSV again with this importId.`);
+        `Delivery for import ${importId} could not be confirmed. Check its status or retry the same CSV with the original key or this importId.`);
     }
     return toolResult({ importId, totalRows, delivery: "queued" as const }, `Queued ${totalRows} rows as ${importId}. Check progress with get_import_status.`);
   }, "Could not prepare the import. Try again."));

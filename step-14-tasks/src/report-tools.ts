@@ -4,17 +4,17 @@ import { getSettings, type SettingsCache } from "./company-settings";
 import { confirmAboveMonths, monthCount, widgetUris } from "./contracts";
 import type { CompanySql } from "./db";
 import {
-  approvalEvent, approveReportOutput, calendarYear, generateReportInput, reportIdInput, reportInput, reportStatusOutput, startReportOutput,
+  approveReportOutput, calendarYear, generateReportInput, reportIdInput, reportInput, reportStatusOutput, startReportOutput,
 } from "./report-contracts";
-import { recordApproval } from "./report-data";
-import { reportStatus, startReport, type ReportWorkflow } from "./report-service";
+import type { FindReportPrincipal } from "./report-data";
+import { approveReport, reportStatus, startReport, type ReportWorkflow } from "./report-service";
 import { canAdminister, type TenantContext } from "./tenant";
 import { read, recover, toolError, toolResult, widgetResult } from "./tool-result";
 import { reportText } from "./widget-text";
 
 export type { ReportWorkflow } from "./report-service";
 
-export function registerReportTools(server: McpServer, ctx: TenantContext, withCompany: CompanySql, workflow: ReportWorkflow, cache: SettingsCache) {
+export function registerReportTools(server: McpServer, ctx: TenantContext, withCompany: CompanySql, workflow: ReportWorkflow, cache: SettingsCache, findPrincipal: FindReportPrincipal) {
   const currencyOf = async () => (await getSettings(ctx, withCompany, cache)).settings.currency;
 
   // Step 13's tools. They keep working unchanged for a client that has no Tasks extension: one calendar year,
@@ -79,15 +79,12 @@ export function registerReportTools(server: McpServer, ctx: TenantContext, withC
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: true },
   }, ({ runId }) => recover(async () => {
     if (!canAdminister(ctx)) return toolError("Only company owners and admins can approve reports.");
-    const approval = await recordApproval(withCompany, runId, ctx);
+    const approval = await approveReport(withCompany, workflow, ctx, runId, findPrincipal);
     if (!approval) return toolError("That report cannot be approved by this account. Check its status and try again if it is waiting for your approval.");
-    if (approval.phase === "published") return toolResult({ runId, delivery: "published" as const }, "The report is already published.");
-    try {
-      await (await workflow.get(runId)).sendEvent({ type: approvalEvent, payload: approval.payload });
-    } catch {
-      return toolResult({ runId, delivery: "uncertain" as const },
-        "Approval was recorded. Delivery is uncertain. Check the status and retry this same approval if it is still waiting.");
-    }
-    return toolResult({ runId, delivery: "sent" as const }, "Approval sent. Check the status for the publication result.");
+    const { delivery } = approval;
+    if (delivery === "stopped") return toolError("The report has already stopped. Check its status for the reason.");
+    if (delivery === "published") return toolResult({ runId, delivery }, "The report is already published.");
+    if (delivery === "failed") return toolResult({ runId, delivery }, approval.reason);
+    return toolResult({ runId, delivery }, "Approval sent. Check the status for the publication result.");
   }, "Could not approve the report. Check its status and try again."));
 }

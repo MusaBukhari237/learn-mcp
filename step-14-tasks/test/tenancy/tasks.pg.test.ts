@@ -445,3 +445,24 @@ describe("the wire", () => {
     expect((await get(starter, "not-a-task-id")).error).toEqual(notFound);
   });
 });
+
+it("reports a terminal task failure when approval delivery loses its acknowledgement", async () => {
+  const taskId = await newTask(starter, year);
+  const job = jobFor(taskId);
+  expect(await job.begin()).toBe("go");
+  expect(await job.scan()).toBe(true);
+  expect(await job.save((await job.calculate())!)).toBe(true);
+
+  world.reportDeliveryErrors.add(taskId);
+  const updated = await ask(admin, "tasks/update", {
+    taskId, inputResponses: { [approveKey]: { action: "accept", content: { approve: true } } },
+  });
+  expect(UpdateTaskResultV2Schema.parse(updated.result).resultType).toBe("complete");
+  expect((await get(starter, taskId)).result).toMatchObject({
+    status: "failed", error: { message: expect.stringContaining("could not be delivered") },
+  });
+  expect(world.terminated.has(taskId)).toBe(true);
+  expect(world.reportEvents.has(taskId)).toBe(true);
+  expect(await job.publish(world.reportEvents.get(taskId))).toBe(false);
+  expect((await rowOf(taskId)).phase).toBe("failed");
+});

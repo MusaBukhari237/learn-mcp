@@ -66,7 +66,11 @@ export async function readReportStatus(withCompany: CompanySql, runId: string, c
   });
 }
 
-export async function recordApproval(withCompany: CompanySql, runId: string, approver: TenantContext) {
+export type FindReportPrincipal = (userId: string) => Promise<Principal | null>;
+
+export async function recordApproval(
+  withCompany: CompanySql, runId: string, approver: TenantContext, findPrincipal: FindReportPrincipal,
+) {
   if (!canAdminister(approver)) return null;
   return withCompany(async (sql, orgId) => {
     const { rows } = await sql.query<{
@@ -78,7 +82,16 @@ export async function recordApproval(withCompany: CompanySql, runId: string, app
     const report = rows[0];
     if (!report || !["awaiting_approval", "published"].includes(report.phase)) return null;
     if (report.phase === "published") return { phase: "published" as const };
-    if (report.approverId && report.approverId !== approver.userId) return null;
+    if (report.approverId && report.approverId !== approver.userId) {
+      // A Worker can stop after committing approval and before attempting to send.
+      // A later admin can close that run once the recorded approver loses authority.
+      const previous = await findPrincipal(report.approverId);
+      if (previous?.orgId === orgId && previous.userId === report.approverId && canAdminister(previous)) return null;
+      const reason = "The recorded approver no longer has authority in this company. Start a new report.";
+      await sql.query("UPDATE reports SET phase = 'refused', reason = $3 WHERE org_id = $1 AND run_id = $2",
+        [orgId, runId, reason]);
+      return { phase: "refused" as const, reason };
+    }
     const approvalId = report.approvalId ?? crypto.randomUUID();
     const requestId = report.approvalRequestId ?? approver.requestId;
     if (!report.approvalId) {
@@ -193,6 +206,23 @@ export async function cancelIfStarterGone(withCompany: CompanySql, runId: string
   });
 }
 
+export const approvalDeliveryFailure = "The approval event could not be delivered. Start a new report and approve it again.";
+
+export async function failApprovalDelivery(withCompany: CompanySql, runId: string, approvalId: string) {
+  return withCompany(async (sql, orgId) => {
+    const { rows } = await sql.query<{ phase: Phase }>(`
+      UPDATE reports SET phase = 'failed', reason = $4
+      WHERE org_id = $1 AND run_id = $2 AND approval_id = $3 AND phase = 'awaiting_approval'
+      RETURNING phase
+    `, [orgId, runId, approvalId, approvalDeliveryFailure]);
+    if (rows[0]) return { phase: rows[0].phase, stopped: true };
+    const current = await sql.query<{ phase: Phase }>(
+      "SELECT phase FROM reports WHERE org_id = $1 AND run_id = $2", [orgId, runId],
+    );
+    return { phase: current.rows[0]?.phase, stopped: false };
+  });
+}
+
 const pageSize = 200;
 export const maxReportOrders = 50_000;
 export class ReportLimitError extends Error {}
@@ -225,7 +255,7 @@ async function readPage(sql: Sql, orgId: string, period: { start: string; end: s
 }
 
 export function salesReportJob(
-  withCompany: CompanySql, runId: string, params: ReportParams, principal: (userId: string) => Promise<Principal | null>,
+  withCompany: CompanySql, runId: string, params: ReportParams, principal: FindReportPrincipal,
 ) {
   const { tenant, from, to } = params;
   const period = periodDates(from, to);

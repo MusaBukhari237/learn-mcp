@@ -12,6 +12,8 @@ Step 13's `start_sales_report`, `get_report_status` and `approve_report` still w
 
 ## Choices I made (and why)
 
+- I restricted browser auth and OAuth metadata fetches, made verified invitation acceptance atomic, and merged concurrent settings and playbook updates in Postgres.
+- I run D1 migration `0005_oauth_outbound_policy.sql` and Neon migration `0013_import_idempotency.sql`. I reuse one key per confirmed CSV import and stop a report if approval delivery fails.
 - **The MCP SDK v2 has no Tasks runtime.** `@modelcontextprotocol/server` 2.4.0 refuses any `tools/call` result that is not `resultType: "complete"`, and it has no `tasks/*` handlers. So `src/tasks-gateway.ts` answers the four messages in front of the SDK (after the token and the membership check) and passes everything else through. The gateway only touches `tasks/get`, `tasks/update`, `tasks/cancel` and a `tools/call` of `generate_sales_report` from a client that declared the extension. I used the extension's own schemas (`@modelcontextprotocol/ext-tasks`, dev dependency) in the tests to check that what I send is valid on the wire.
 - **The report row is the task.** No task state lives in memory or in a new store. `tasks/get` reads the `reports` row (under forced row-level security) and maps its phase to a status: queued, reading and calculating are `working`; a long report waiting for its starter is `input_required` for the starter; a report waiting for approval is `input_required` for an owner or admin and `working` for anyone else; published is `completed`; cancelled, refused and expired are `cancelled` with a reason; failed is `failed` with a JSON-RPC error. Any copy of the Worker can answer.
 - **Authority is checked when a task is read, not only when the Workflow wakes.** `tasks/get` and `tasks/update` first check that the starter is still a member. If not, the task is cancelled with a clear reason and its Workflow run is terminated. The Workflow also waits for the confirmation in one-hour slices and re-checks the starter between them, so a removal is noticed even if nobody reads the task. A confirmation recorded before the removal is refused when the Workflow finally processes it.
@@ -76,7 +78,7 @@ After signing in I seed a company as in step 13 (`npm run db:seed -- "<org-id>" 
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passed: **72 Workers-runtime, 256 Postgres and 113 widget tests (441 in all)**, with `VITEST_MAX_WORKERS=1` on this machine. The new ones are 26 Postgres tests for tasks, 4 Worker tests for the gateway at the door (401 without a token, 403 after removal, discovery, error shapes) and 21 for the widget (8 on its behaviour, 8 accessibility checks and 5 bundle checks).
+On Node 24.22.1, `npm run typecheck` and `npm test` passed with `VITEST_MAX_WORKERS=1`. The full suite ran **88 Workers-runtime, 262 Postgres and 113 widget tests (463 total)**. This step originally added 26 Postgres tests for tasks, 4 Worker tests for the gateway at the door (401 without a token, 403 after removal, discovery, error shapes) and 21 for the widget (8 on its behaviour, 8 accessibility checks and 5 bundle checks).
 
 ## Tenant isolation
 

@@ -1,3 +1,5 @@
+import { updateSettings } from "../../src/company-settings";
+import type { CompanySql } from "../../src/db";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { createWorld, people, ridge, type World } from "./world";
 
@@ -64,4 +66,17 @@ it("keeps an enterprise company's settings in its own database and its own cache
   expect((await world.shared.query("SELECT 1 FROM company_settings")).rows).toEqual([]);
   await world.call(people.ridgeAdmin, "get_company_settings");
   expect([...world.cache.entries.keys()]).toEqual(["org:demo-ridge:settings"]);
+});
+
+it("preserves both patches when settings updates overlap", async () => {
+  const ctx = { ...people.harborAdmin, requestId: crypto.randomUUID() };
+  await world.shared.transaction(async (sql) => {
+    const withCompany: CompanySql = (fn) => fn(sql, ctx.orgId);
+    await Promise.all([
+      updateSettings(ctx, withCompany, world.cache, { currency: "CAD" }),
+      updateSettings(ctx, withCompany, world.cache, { salesThresholdCents: 0 }),
+    ]);
+  });
+  expect((await world.call(people.harborAdmin, "get_company_settings")).data?.settings)
+    .toEqual({ currency: "CAD", fiscalYearStartMonth: 1, salesThresholdCents: 0 });
 });

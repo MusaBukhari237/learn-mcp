@@ -10,8 +10,11 @@ export const maxReportedFailures = 10;
 
 export const importInput = z.strictObject({
   csv: z.string().min(1).max(maxCsvBytes).describe(`CSV text. Header: ${csvHeader}. One order per data row.`),
-  importId: z.uuid().optional().describe("Supply only to retry delivery for the same import ID and identical CSV."),
-});
+  idempotencyKey: z.uuid().optional().describe("Generate a UUID before the first request for a confirmed import. Reuse that same key and identical CSV if the result is lost or uncertain. Use a new key only for a separately confirmed import."),
+  importId: z.uuid().optional().describe("Supply instead of the key when retrying an existing import by its returned ID. Use the identical CSV."),
+}).refine(({ idempotencyKey, importId }) => (idempotencyKey === undefined) !== (importId === undefined),
+  "Supply either the original idempotencyKey or the existing importId.");
+export type ImportInput = z.infer<typeof importInput>;
 export const importIdInput = z.strictObject({ importId: z.uuid() });
 export const startImportResult = z.object({
   importId: z.uuid(), totalRows: z.number().int(), delivery: z.enum(["queued", "uncertain", "finished"]),
