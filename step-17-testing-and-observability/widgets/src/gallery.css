@@ -1,0 +1,32 @@
+.gallery {background:var(--page);min-height:100vh;padding:0 0 30px}
+.column {width:min(100%,680px);margin:auto}
+.column.narrow {max-width:360px}
+.brandbar,.brandbar h1,.tools,.sectionTitle,.sectionTitle span,.theme {display:flex;align-items:center}
+.brandbar,.sectionTitle {justify-content:space-between;gap:10px;flex-wrap:wrap}
+.brandbar {padding:24px 1px;border-bottom:1px solid var(--edge)}
+.brandbar h1 {gap:9px;font-size:21px;letter-spacing:-.045em;font-weight:650}
+.tools {gap:10px}
+.tools .switch {background:color-mix(in srgb,var(--edge) 35%,var(--page));gap:4px}
+.tools .switch button {gap:6px;min-height:32px;padding:0 12px}
+
+.theme {width:38px;height:38px;background:var(--paper);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--shadow)}
+.theme:hover {color:var(--accent)}
+.sectionTitle {margin:30px 2px 4px}
+.sectionTitle h2 {font-size:24px;font-weight:620;line-height:1.25;letter-spacing:-.04em}
+.sectionTitle span {font-size:13px;color:var(--muted);gap:7px}
+.example {margin:18px 0 0;color:var(--muted);font-size:13px}
+.example summary {cursor:pointer;padding:10px 6px}
+.example summary:hover {color:var(--text)}
+.foot {color:var(--muted);text-align:center;font-size:12px;margin-top:22px}
+@container(max-width:500px) {
+  .brandbar {padding:15px 6px}
+  .brandbar h1 {font-size:18px;gap:6px}
+  .brandbar h1 svg {width:25px;height:26px}
+  .tools {gap:6px}
+  .tools .switch {gap:1px}
+  .tools .switch button {gap:3px;padding:0 6px}
+
+  .sectionTitle {margin:23px 6px 3px}
+  .sectionTitle h2 {font-size:20px}
+  .sectionTitle span {font-size:12px;gap:5px}
+}

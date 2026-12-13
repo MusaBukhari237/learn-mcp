@@ -1,0 +1,12 @@
+{
+  "name": "learn-mcp-step-17-neon",
+  "origin": {
+    "scheme": "postgres",
+    "host": "ep-replace-me.us-east-2.aws.neon.tech",
+    "port": 5432,
+    "database": "neondb",
+    "user": "stockroom_step17_connector",
+    "password": "PASTE-PASSWORD-HERE"
+  },
+  "caching": { "disabled": true }
+}

@@ -1,0 +1,29 @@
+name: Stockroom 17
+on:
+  push:
+    paths: ['step-17-testing-and-observability/**', '.github/workflows/stockroom-17.yml']
+  pull_request:
+    paths: ['step-17-testing-and-observability/**', '.github/workflows/stockroom-17.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: step-17-testing-and-observability
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+      - run: npm ci
+      - run: npm run check:secrets
+      - run: sh scripts/check-architecture.sh
+      - run: npm run typecheck
+      - run: npm test
+
