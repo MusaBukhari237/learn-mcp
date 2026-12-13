@@ -23,36 +23,43 @@ export async function findOpenInvitation(
   return company ? { invitation, companyName: company.name } : null;
 }
 
-export async function acceptInvitation(auth: Auth, request: Request) {
+export async function acceptInvitation(db: D1Database, auth: Auth, request: Request) {
   const parsed = acceptInput.safeParse(await request.json().catch(() => null));
   const session = await auth.api.getSession({ headers: request.headers });
   if (!parsed.success || !session) return Response.json({ message: refusal }, { status: 403 });
-  const open = await findOpenInvitation(auth, parsed.data.invitationId, session.user);
-  if (!open) return Response.json({ message: refusal }, { status: 403 });
 
-  const { adapter } = await auth.$context;
-  // Single use: only one request can move the invitation from pending to accepted.
-  const claimed = await adapter.update<Invitation>({
-    model: "invitation",
-    where: [{ field: "id", value: open.invitation.id }, { field: "status", value: "pending" }],
-    update: { status: "accepted" },
-  });
-  if (!claimed) return Response.json({ message: refusal }, { status: 403 });
-  const role = open.invitation.role === "admin" ? "admin" : "member";
+  const { invitationId } = parsed.data;
+  const userId = session.user.id;
+  const memberId = crypto.randomUUID();
+  const now = new Date();
+  const primary = db.withSession("first-primary");
   try {
-    await adapter.create({
-      model: "member",
-      data: { organizationId: open.invitation.organizationId, userId: session.user.id, role, createdAt: new Date() },
-    });
-  } catch {
-    // Already a member (the unique index) or a database error: give the invitation back.
-    const members = await adapter.findOne({ model: "member", where: [
-      { field: "organizationId", value: open.invitation.organizationId }, { field: "userId", value: session.user.id },
-    ] });
-    if (!members) {
-      await adapter.update({ model: "invitation", where: [{ field: "id", value: open.invitation.id }], update: { status: "pending" } });
-      return Response.json({ message: "Could not join the company. Try again." }, { status: 500 });
+    // The database reads the current invitation role and account email in the
+    // transaction that grants membership. A failed claim rolls back the grant.
+    const [membership, claimed] = await primary.batch<{ role: string; company?: string }>([
+      primary.prepare(`
+        INSERT INTO "member" (id, "organizationId", "userId", role, "createdAt")
+        SELECT ?, i."organizationId", u.id, CASE WHEN i.role = 'admin' THEN 'admin' ELSE 'member' END, ?
+        FROM "invitation" i JOIN "user" u ON u.id = ?
+        WHERE i.id = ? AND i.status = 'pending' AND u."emailVerified" = 1 AND lower(i.email) = lower(u.email)
+          AND CASE WHEN typeof(i."expiresAt") IN ('integer', 'real') THEN i."expiresAt" > ?
+            ELSE julianday(i."expiresAt") > julianday(?) END
+        ON CONFLICT ("userId", "organizationId") DO NOTHING
+        RETURNING role
+      `).bind(memberId, now.toISOString(), userId, invitationId, now.getTime(), now.toISOString()),
+      primary.prepare(`
+        UPDATE "invitation" SET status = 'accepted'
+        WHERE id = ? AND EXISTS (SELECT 1 FROM "member" WHERE id = ? AND "userId" = ?)
+        RETURNING (SELECT name FROM "organization" WHERE id = "invitation"."organizationId") AS company
+      `).bind(invitationId, memberId, userId),
+    ]);
+    const role = membership.results[0]?.role;
+    const company = claimed.results[0]?.company;
+    if (role && company) {
+      return Response.json({ joined: true, company, role }, { headers: { "Cache-Control": "no-store" } });
     }
+  } catch {
+    return Response.json({ message: "Could not join the company. Try again." }, { status: 500 });
   }
-  return Response.json({ joined: true, company: open.companyName, role }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ message: refusal }, { status: 403 });
 }

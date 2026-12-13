@@ -16,6 +16,9 @@ I added search by meaning to the step 07 multi-tenant server, in the same Neon t
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes, kept DCR without outbound callbacks, and capped approved HTTPS metadata at 64 KiB and five seconds.
+I accept invitations in one D1 transaction after the operator verifies the mailbox, and merge partial settings updates in Postgres.
+
 - **One passage per rule, with the rule number as the "line".** An answer cites "Discount policy, rule 3", which a person can check. The document ID and line are the passage's key, together with the company.
 - **Embed before the transaction.** The model call can be slow, and holding a database connection while it runs wastes the pool. `add_policy_document` also embeds before it opens the transaction, so a model failure leaves the old version untouched (a test checks this).
 - **The threshold belongs to the model.** Each embedder carries its own thresholds. The test embedder uses 0.30. For bge-m3 I set 0.50 (policy) and 0.45 (product) as a starting point only. **I did not measure bge-m3**: I had no Cloudflare credentials here. The owner must run `npm run eval:retrieval:real` and tune `bgeM3Thresholds` in `src/embedder.ts`.
@@ -114,7 +117,7 @@ npm run embed -- "<enterprise-organization-id>" demo-ridge     # against the ded
 | --- | --- |
 | Code in this folder, no secrets | `.dev.vars.example` and `.env.example` hold placeholders. The Workers AI token goes in an ignored `.env`. |
 | Deployed, `/mcp` works | Pending. Commands in Deploy. |
-| Retrieval gate, top-three results, abstentions and threshold | `test/postgres/retrieval.test.ts` runs in `npm test`. The GitHub Actions template in `ci/retrieval.yml` can be activated by placing it in the fork root's `.github/workflows/`. Results are below. |
+| Retrieval gate, top-three results, abstentions and threshold | `test/postgres/retrieval.test.ts` runs in `npm test`. To activate the Actions template, I would copy `ci/retrieval.yml` to `.github/workflows/step-08-retrieval.yml` at the fork root and verify the first GitHub run. The results below are local. |
 | Passages and embeddings under forced RLS; one company's search never returns another's passage | `test/postgres/privileges.test.ts`, `matrix.test.ts` and `test/tenancy/search.pg.test.ts` |
 | Claude and ChatGPT with screenshots | Pending until deployed. |
 | Defence video | Pending. To be recorded after deploy. |
@@ -141,7 +144,7 @@ allowance. Postgres storage and embedding search questions are separate.
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passes **44 Worker tests and 117 Postgres tests (161 in all)**. The local production build also passed.
+On Node 24.22.1, I ran typecheck and the full test suite. All 60 Worker and 118 Postgres tests (178 total) passed. The local production build also passed.
 
 ## Tenant isolation
 

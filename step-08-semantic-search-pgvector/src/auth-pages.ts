@@ -210,7 +210,11 @@ export async function renderInvitationPage(request: Request, auth: Auth) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
     return page("Join a Stockroom company", "notice", "", `
-      <p>Sign in first. Connect Stockroom from Claude or ChatGPT with the email address you were invited at, which signs you in here. Then open this link again.</p>`);
+      <p>Sign in first. Connect Stockroom from Claude or ChatGPT with the email address you were invited at, which signs you in here. If your email has not been verified, contact the Stockroom operator to verify your mailbox. Then open this link again.</p>`);
+  }
+  if (!session.user.emailVerified) {
+    return page("Join a Stockroom company", "notice", "", `<p>${escapeHtml(refusal)}</p>
+      <p>Contact the Stockroom operator to verify your mailbox, then open this link again.</p>`);
   }
   const open = await findOpenInvitation(auth, invitationId, session.user);
   if (!open) return page("Join a Stockroom company", "notice", "", `<p>${escapeHtml(refusal)}</p>`);
