@@ -14,6 +14,8 @@ a recoverable forbidden tool result.
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes and closed the raw company and invitation APIs. I kept DCR for older clients and limited outbound metadata to the approved HTTPS endpoints, 64 KiB and five seconds.
+
 `mcp()` supplies OAuth, PKCE and discovery. `jwt()` supplies the signing
 keys. I disabled the session JWT endpoint and response header so MCP only
 uses OAuth access tokens. I enable authorization-code and refresh grants,
@@ -120,9 +122,7 @@ The authorization-server metadata is at `/.well-known/oauth-authorization-server
 
 ## Tests
 
-`npm ci` and typecheck passed. Vitest passed 23 of 23 tests, including
-PKCE code exchange through DCR and a CIMD test with a simulated client's
-real signed assertion. The local Worker passed the HTTP discovery, signup,
+On Node 24.22.1, I ran typecheck and the full test suite. All 37 Worker tests passed. The suite includes PKCE through DCR and a CIMD exchange with a simulated client's signed assertion. The local Worker passed the HTTP discovery, signup,
 company selection, consent, token exchange, notes lifecycle and member list
 smoke test. I applied all three migrations with the local D1 CLI.
 The production Vite build passed locally.

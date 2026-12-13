@@ -11,17 +11,18 @@ export const redirectUri = "https://claude.ai/api/mcp/auth_callback";
 
 export function http(route: string, init?: RequestInit) {
   const headers = new Headers(init?.headers);
-  headers.set("cf-connecting-ip", "192.0.2.40");
+  if (!headers.has("cf-connecting-ip")) headers.set("cf-connecting-ip", "192.0.2.40");
   return worker.fetch(new Request(new URL(route, origin), { ...init, headers }), env);
 }
 
-export function authPost(route: string, body: unknown, cookie?: string) {
+export function authPost(route: string, body: unknown, cookie?: string, ip?: string) {
   return http(path + route, {
     method: "POST",
     redirect: "manual",
     headers: {
       "content-type": "application/json",
       accept: "application/json",
+      ...(ip ? { "cf-connecting-ip": ip } : {}),
       ...(cookie ? { cookie, origin } : {}),
     },
     body: JSON.stringify(body),
@@ -41,12 +42,12 @@ async function destination(response: Response) {
   return new URL(url, origin);
 }
 
-export async function signup(name: string) {
+export async function signup(name: string, ip?: string) {
   const response = await authPost("/sign-up/email", {
     name,
     email: `${crypto.randomUUID()}@example.com`,
     password: crypto.randomUUID(),
-  });
+  }, undefined, ip);
   const cookie = response.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
   const { user } = z.object({ user: z.object({ id: z.string() }) }).parse(await expectJson(response));
   expect(cookie).toContain("session_token");
