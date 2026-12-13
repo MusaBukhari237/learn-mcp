@@ -17,9 +17,10 @@ export interface Billing {
 }
 
 export async function meter(db:CompanySql,billing:Billing,name:string){
- const plan=await planFor(db);
+ const plan=await planFor(db).catch(()=>null);
+ if(!plan)return "Could not check the company plan. No action was taken. Retry shortly.";
  const cost=["upgrade_plan","get_my_plan"].includes(name)?0:1;
- const {allowed}=await billing.reserve(limits[plan],cost);
+ const {allowed}=await billing.reserve(limits[plan],cost).catch(()=>({allowed:false}));
  return allowed?null:billing.listed?"Monthly allowance reached. Ask your administrator.":"Monthly allowance reached. Ask a company admin to call upgrade_plan for a secure Checkout link, or wait until next UTC month.";
 }
 export function billingTools(server:McpServer,ctx:TenantContext,db:CompanySql,billing:Billing,secret:string|undefined){
