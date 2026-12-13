@@ -39,7 +39,7 @@ it("lets neither role truncate, and the connector never create objects or change
         EXISTS (SELECT FROM aclexplode(relacl) WHERE grantee = relowner AND privilege_type = 'TRUNCATE') AS owner
       FROM pg_class WHERE oid = $2::regclass`, [connectorRole, table])).rows).toEqual([{ connector: false, owner: false }]);
     // The connector may change company_settings, and replace policy documents and passages. Every other table is read-only to it, or insert-only.
-    const writable = ["company_settings", "company_playbooks", "policy_documents", "policy_passages", "imports", "import_rows", "reports", "report_totals"];
+    const writable = ["billing_plans", "company_settings", "company_playbooks", "policy_documents", "policy_passages", "imports", "import_rows", "reports", "report_totals"];
     const mayDelete = ["policy_documents", "policy_passages"];
     const denied = ["UPDATE", "DELETE", "REFERENCES", "TRIGGER"].filter((privilege) =>
       !(writable.includes(table) && privilege === "UPDATE") && !(mayDelete.includes(table) && privilege === "DELETE"));
@@ -75,4 +75,25 @@ it("gives the connector no SECURITY DEFINER function, plain view or materialized
     .toEqual([]);
   expect((await db.query("SELECT has_schema_privilege($1, 'stockroom_admin', 'USAGE') AS reads", [connectorRole])).rows)
     .toEqual([{ reads: false }]);
+});
+
+it("limits billing routes to one external ID and clears it on the same pooled connection", async () => {
+  const { lookupBillingRoute } = await import("../../src/db");
+  await db.exec(`SET ROLE ${connectorRole}`);
+  try {
+    await db.exec(`BEGIN;
+      SELECT set_config('app.tenant_id','route-a',true);
+      INSERT INTO billing_sessions (org_id,session_id,plan) VALUES ('route-a','cs_test_route','team');
+      UPDATE billing_sessions SET subscription_id='sub_route' WHERE session_id='cs_test_route';
+      COMMIT`);
+    expect(await lookupBillingRoute(db, "cs_test_route")).toBe("route-a");
+    expect(await lookupBillingRoute(db, "sub_route")).toBe("route-a");
+    expect(await lookupBillingRoute(db, "cs_test_missing")).toBeUndefined();
+    expect((await db.query("SELECT * FROM billing_routes")).rows).toEqual([]);
+    await db.exec("BEGIN; SELECT set_config('app.tenant_id','route-b',true); SELECT set_config('app.billing_lookup','sub_route',true)");
+    expect((await db.query("SELECT * FROM billing_routes")).rows).toEqual([]);
+    await expect(db.query("INSERT INTO billing_routes VALUES ('cs_test_fake','route-a')")).rejects.toThrow(/row-level security/i);
+  } finally {
+    await db.exec("ROLLBACK; RESET ROLE");
+  }
 });

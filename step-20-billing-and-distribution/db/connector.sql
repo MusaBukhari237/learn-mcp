@@ -42,7 +42,7 @@ BEGIN
   -- An event is appended once and never edited. The only change the connector may make is to mark it published.
   EXECUTE format('GRANT INSERT ON public.event_outbox TO %I', connector);
   EXECUTE format('GRANT UPDATE (published_at) ON public.event_outbox TO %I', connector);
-  EXECUTE format('GRANT EXECUTE ON FUNCTION public.billing_route(text) TO %I',connector);
+  EXECUTE format('GRANT SELECT,INSERT ON public.billing_routes TO %I',connector);
   EXECUTE format('GRANT SELECT,INSERT ON public.billing_events,public.billing_sessions,public.billing_plans TO %I',connector);
   EXECUTE format('GRANT UPDATE (subscription_id) ON public.billing_sessions TO %I',connector);
   EXECUTE format('GRANT UPDATE ON public.billing_plans TO %I',connector);

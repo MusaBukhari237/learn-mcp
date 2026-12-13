@@ -9,12 +9,15 @@ import { findProducts, searchPolicy } from "../../src/search";
 // The data matrix (book lesson 19.12): act as one company against every table
 // and every route and report anything of another company's that shows up.
 
-export const businessTables = ["customers", "categories", "products", "orders", "order_items", "company_settings", "company_playbooks", "policy_documents", "policy_passages", "imports", "import_rows", "reports", "report_totals", "event_outbox", "audit_log", "staging.flat_sales"];
+export const businessTables = ["customers", "categories", "products", "orders", "order_items", "company_settings", "company_playbooks", "policy_documents", "policy_passages", "imports", "import_rows", "reports", "report_totals", "event_outbox", "audit_log", "billing_sessions", "billing_plans", "billing_events", "staging.flat_sales"];
 
 // One valid-looking row per table for a given company, to try a cross-company write.
 // $1 company, $2 customer, $3 category, $4 product, $5 order, $6 policy document. Literal values, because
 // a SELECT from the other company would find nothing under row-level security and test nothing.
 const sampleRows: Record<string, string> = {
+  billing_sessions: "INSERT INTO billing_sessions (org_id, session_id, plan) VALUES ($1, 'cs_test_probe', 'team')",
+  billing_plans: "INSERT INTO billing_plans VALUES ($1, 'team', 123, 'cs_test_probe', false)",
+  billing_events: "INSERT INTO billing_events VALUES ($1, 'evt_probe', 123)",
   customers: "INSERT INTO customers VALUES ($1, 'probe', 'Probe', 'probe@example.com', 'Nowhere')",
   categories: "INSERT INTO categories VALUES ($1, 'probe', 'Probe')",
   products: "INSERT INTO products VALUES ($1, 'probe', $3, 'Probe', 1)",

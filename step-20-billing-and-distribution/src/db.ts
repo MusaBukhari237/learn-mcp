@@ -54,3 +54,17 @@ export function forTenant(open: () => Promise<Connection>, ctx: { orgId: string 
     }
   };
 }
+
+// Only called after Stripe signature and timestamp verification. The route is a hint:
+// applyEvent still checks the saved session under the resolved company's RLS.
+export async function lookupBillingRoute(sql: Sql, id: string) {
+  await sql.query("BEGIN READ ONLY");
+  try {
+    await sql.query("SELECT set_config('app.billing_lookup', $1, true)", [id]);
+    const result = await sql.query<{ org_id: string }>(
+      "SELECT org_id FROM billing_routes WHERE external_id=$1", [id]);
+    return result.rows[0]?.org_id;
+  } finally {
+    await sql.query("ROLLBACK");
+  }
+}

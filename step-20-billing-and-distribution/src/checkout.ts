@@ -1,5 +1,5 @@
 import {applyEvent,verifiedEvent} from "./billing";
-import {connectPostgres,forTenant,type CompanySql} from "./db";
+import {connectPostgres,forTenant,lookupBillingRoute,type CompanySql} from "./db";
 import {z} from "zod";
 
 export async function checkout(db:CompanySql,key:string,origin:string,plan:"team"|"scale"){
@@ -26,7 +26,7 @@ export async function webhook(request:Request,secret:string,bindings:Hyperdrive[
   const open=()=>connectPostgres(binding.connectionString);
   const conn=await open();
   let orgId:string|undefined;
-  try{orgId=(await conn.query<{org:string}>("SELECT public.billing_route($1) org",[event.data.object.id])).rows[0]?.org}finally{await conn.close()}
+  try{orgId=await lookupBillingRoute(conn,event.data.object.id)}finally{await conn.close()}
   if(orgId){
    const state=await applyEvent(forTenant(open,{orgId}),event);
    return new Response(null,{status:state==="unmapped"?503:204});

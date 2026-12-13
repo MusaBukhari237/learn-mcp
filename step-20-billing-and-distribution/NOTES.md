@@ -4,6 +4,8 @@
 
 Free includes 100 calls, Team is USD 29 for 2,000 and Scale is USD 79 for 10,000 each UTC month. A company Durable Object reserves slots synchronously. Usage and upgrade queries remain available at the limit. A paid checkout is associated with the server-side session record. Only signed sandbox events change a plan. Cancellation blocks subsequent job authority checks. See DISTRIBUTION.md.
 
+A verified Stripe event opens a read-only transaction scoped to one external ID. Forced row security restricts the lookup and rollback clears it. The corresponding tenant transaction then checks the saved session and plan. The routing trigger runs with caller privileges.
+
 ## Local verification
 
 Typecheck, architecture, widget build and 12 targeted tests passed. The billing tests exercise Web Crypto signature verification, expiry, duplicate and late events, a forged metadata hint, company separation, cancellation and the synchronous quota core. No real Stripe event or hosted concurrent load test is claimed.

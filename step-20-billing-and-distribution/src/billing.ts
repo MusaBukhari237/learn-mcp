@@ -46,10 +46,10 @@ export async function applyEvent(db:CompanySql,e:z.infer<typeof event>){
    "SELECT session_id,plan,subscription_id FROM billing_sessions WHERE org_id=$1 AND "+(cancelled?"subscription_id":"session_id")+"=$2 FOR UPDATE",[org,obj.id])).rows[0];
   if(!session)return "unmapped";
   if(!cancelled&&session.subscription_id&&session.subscription_id!==obj.subscription)return "ignored";
-  const seen=await sql.query("INSERT INTO billing_events VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING event_id",[org,e.id,e.created]);
+  const seen=await sql.query("INSERT INTO billing_events (org_id,event_id,created) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING event_id",[org,e.id,e.created]);
   if(!seen.rows.length)return "duplicate";
   if(!cancelled&&!session.subscription_id)await sql.query("UPDATE billing_sessions SET subscription_id=$3 WHERE org_id=$1 AND session_id=$2",[org,obj.id,obj.subscription]);
-  const updated=await sql.query(`INSERT INTO billing_plans VALUES ($1,$2,$3,$4,$5)
+  const updated=await sql.query(`INSERT INTO billing_plans (org_id,plan,changed,session_id,cancelled) VALUES ($1,$2,$3,$4,$5)
    ON CONFLICT(org_id) DO UPDATE SET plan=excluded.plan,changed=excluded.changed,session_id=excluded.session_id,cancelled=excluded.cancelled
    WHERE (billing_plans.changed < excluded.changed OR (billing_plans.changed = excluded.changed AND excluded.cancelled))
      AND (NOT excluded.cancelled OR billing_plans.session_id=excluded.session_id)
