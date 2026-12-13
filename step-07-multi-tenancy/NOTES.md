@@ -17,12 +17,15 @@ I made the step 06 sales server multi-tenant by design.
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes, kept DCR without outbound callbacks, and capped approved HTTPS metadata at 64 KiB and five seconds.
+I accept invitations in one D1 transaction after the operator verifies the mailbox, and merge partial settings updates in Postgres.
+
 - **Shared tables with forced RLS for most companies, a dedicated Neon database for an enterprise tier.** I rejected schema per company: it has the migration cost of the database model and weaker isolation. The comparison is in TENANCY.md.
 - **The tier registry is in D1, not Neon.** The server has to know the tier before it can open a business database, and D1 is already read on every request for membership. One query returns role and tier together.
 - **A binding name in the registry, not a connection string.** A CHECK constraint in D1 and a pattern in the Worker both limit it to `HYPERDRIVE_[A-Z0-9_]+` and never plain `HYPERDRIVE`. A wrong name fails closed with a generic error.
 - **The dedicated database keeps row-level security and the `org_id` filters.** The queries are identical, so a misrouted request sees nothing. A test sends a shared company to the dedicated database and the reverse.
 - **No tool takes a company or user ID.** Members are named by email. Strict schemas reject any extra key, and a test sends `orgId`, `org_id`, `userId`, `tenant` and `tier` to all eight data tools.
-- **Invitations without email.** The admin shares the link, and the invitee signs in with a verified email matching the invitation. Both the Stockroom page and Better Auth enforce that check.
+- **Invitations without email.** The admin shares the link, and the invitee signs in with a verified email matching the invitation. The Stockroom page checks this before showing the invitation, and D1 checks it again while granting membership.
 - **Writes through Better Auth's database adapter** (`auth.$context.adapter`), after the tool checks the caller's role, because the organization plugin's endpoints need a browser session, not this connector's token.
 - **Tests inject the database.** `buildServer()` takes a `withCompany` function, so the cross-tenant suite can run the real tools against PGlite through an in-memory MCP client. Miniflare cannot reach PGlite, so the D1 and OAuth tests stay in the Worker project.
 - **Demo data per database.** Migration 0001 seeds only the demo companies named in `stockroom.demo_orgs`, so a dedicated database holds only its own company. Without the setting it seeds both, as before.
@@ -106,7 +109,7 @@ no verification or invitation mail. The invitee then opens the admin's link.
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passes **41 Worker tests and 82 Postgres tests (123 in all)**. Of these, 76 are the tenancy suite in `test/tenancy/`.
+On Node 24.22.1, I ran typecheck and the full test suite. All 57 Worker and 83 Postgres tests (140 total) passed.
 
 ## Tenant isolation
 

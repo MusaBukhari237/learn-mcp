@@ -100,9 +100,10 @@ describe("inviting and joining", () => {
     const page = await (await http(invitePath, { headers: { cookie: colleague.cookie } })).text();
     expect(page).toContain("not available for your account");
     expect(page).not.toContain("Join this company");
+    expect(page).toContain("Contact the Stockroom operator to verify your mailbox");
     const invitationId = new URL(invitePath, origin).searchParams.get("id")!;
     expect((await accept(colleague.cookie, invitationId)).status).toBe(403);
-    expect((await authPost("/organization/accept-invitation", { invitationId }, colleague.cookie)).status).toBe(403);
+    expect((await authPost("/organization/accept-invitation", { invitationId }, colleague.cookie)).status).toBe(404);
     expect(await getPrincipal(env.AUTH_DB, colleague.userId, owner.orgId)).toBeNull();
     expect(await env.AUTH_DB.prepare('SELECT status FROM "invitation" WHERE id = ?').bind(invitationId).first())
       .toEqual({ status: "pending" });
@@ -209,4 +210,47 @@ describe("members, admins and removal", () => {
     expect(result.isError).toBe(true);
     expect(await getPrincipal(env.AUTH_DB, outsider.userId, outsider.orgId)).toMatchObject({ role: "owner" });
   });
+});
+
+it("uses the reissued role when acceptance and a downgrade overlap", async () => {
+  const invitee = await signup("Downgraded invitee", "192.0.2.43");
+  await verifyFixture(invitee);
+  const issued = await toolResult(await tool(ownerToken, "invite_member", { email: invitee.email, role: "admin" }));
+  const url = new URL(z.string().parse(issued.data?.acceptUrl));
+  const id = url.searchParams.get("id")!;
+  const page = await http(url.href, { headers: { cookie: invitee.cookie } });
+  expect(await page.text()).toContain("Role: <strong>admin</strong>");
+
+  const [reissued, joined] = await Promise.all([
+    toolResult(await tool(ownerToken, "invite_member", { email: invitee.email, role: "member" })),
+    accept(invitee.cookie, id),
+  ]);
+  expect(joined.status).toBe(200);
+  const invitation = await env.AUTH_DB.prepare('SELECT role, status FROM "invitation" WHERE id = ?').bind(id)
+    .first<{ role: string; status: string }>();
+  expect(invitation?.status).toBe("accepted");
+  if (!reissued.isError) expect(invitation?.role).toBe("member");
+  expect(await getPrincipal(env.AUTH_DB, invitee.userId, owner.orgId)).toMatchObject({ role: invitation?.role });
+});
+
+it("rolls back membership if recording invitation acceptance fails", async () => {
+  const invitee = await signup("Retrying invitee", "192.0.2.44");
+  await verifyFixture(invitee);
+  const issued = await toolResult(await tool(ownerToken, "invite_member", { email: invitee.email }));
+  const url = new URL(z.string().parse(issued.data?.acceptUrl));
+  const id = url.searchParams.get("id")!;
+  await env.AUTH_DB.prepare(`
+    CREATE TRIGGER reject_invitation_claim BEFORE UPDATE OF status ON "invitation"
+    WHEN NEW.status = 'accepted'
+    BEGIN SELECT RAISE(ABORT, 'test interrupted claim'); END
+  `).run();
+  try {
+    expect((await accept(invitee.cookie, id)).status).toBe(500);
+    expect(await getPrincipal(env.AUTH_DB, invitee.userId, owner.orgId)).toBeNull();
+    expect(await env.AUTH_DB.prepare('SELECT status FROM "invitation" WHERE id = ?').bind(id).first())
+      .toEqual({ status: "pending" });
+  } finally {
+    await env.AUTH_DB.prepare("DROP TRIGGER reject_invitation_claim").run();
+  }
+  expect(await expectJson(await accept(invitee.cookie, id))).toMatchObject({ joined: true, role: "member" });
 });

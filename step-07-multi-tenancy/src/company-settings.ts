@@ -50,18 +50,18 @@ export const settingsUpdate = z.strictObject({
 
 export async function updateSettings(ctx: TenantContext, withCompany: CompanySql, cache: SettingsCache, change: z.infer<typeof settingsUpdate>) {
   const saved = await withCompany(async (sql, orgId) => {
-    const next = { ...(await readRow(sql, orgId) ?? defaultSettings) };
-    for (const [name, value] of Object.entries(change)) if (value !== undefined) Object.assign(next, { [name]: value });
-    await sql.query(`
+    const { rows } = await sql.query<Settings>(`
       INSERT INTO company_settings (org_id, currency, fiscal_year_start_month, sales_threshold_cents, updated_by)
-      VALUES ($1, $2, $3, $4, $5)
-      ON CONFLICT (org_id) DO UPDATE SET currency = excluded.currency,
-        fiscal_year_start_month = excluded.fiscal_year_start_month,
-        sales_threshold_cents = excluded.sales_threshold_cents,
+      VALUES ($1, COALESCE($2::text, $6), COALESCE($3::int, $7), COALESCE($4::bigint, $8), $5)
+      ON CONFLICT (org_id) DO UPDATE SET currency = COALESCE($2, company_settings.currency),
+        fiscal_year_start_month = COALESCE($3, company_settings.fiscal_year_start_month),
+        sales_threshold_cents = COALESCE($4, company_settings.sales_threshold_cents),
         updated_by = excluded.updated_by, updated_at = now()
       WHERE company_settings.org_id = $1
-    `, [orgId, next.currency, next.fiscalYearStartMonth, next.salesThresholdCents, ctx.userId]);
-    return settingsSchema.parse(next);
+      RETURNING currency, fiscal_year_start_month AS "fiscalYearStartMonth", sales_threshold_cents::float8 AS "salesThresholdCents"
+    `, [orgId, change.currency ?? null, change.fiscalYearStartMonth ?? null, change.salesThresholdCents ?? null,
+      ctx.userId, defaultSettings.currency, defaultSettings.fiscalYearStartMonth, defaultSettings.salesThresholdCents]);
+    return settingsSchema.parse(rows[0]);
   });
   // Cleared after the commit, so the next read repopulates it from the database.
   await cache.delete(tenantKey(ctx, "settings")).catch(() => undefined);
