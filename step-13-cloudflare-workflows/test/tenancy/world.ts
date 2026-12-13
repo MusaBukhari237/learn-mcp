@@ -108,6 +108,12 @@ export async function createWorld() {
   };
   const reportInstances = new Map<string, ReportParams>();
   const reportEvents = new Map<string, ReportApproval>();
+  const reportDeliveryErrors = new Set<string>();
+  const terminatedReports = new Set<string>();
+  const reportPrincipals = new Map<string, Person | null>();
+  const findReportPrincipal = (orgId: string) => async (userId: string) =>
+    reportPrincipals.has(userId) ? reportPrincipals.get(userId) ?? null
+      : Object.values(people).find((person) => person.orgId === orgId && person.userId === userId) ?? null;
   const reportWorkflow: ReportWorkflow = {
     async createBatch(jobs) {
       for (const job of jobs) if (!reportInstances.has(job.id)) reportInstances.set(job.id, job.params);
@@ -116,7 +122,11 @@ export async function createWorld() {
       if (!reportInstances.has(id)) throw new Error("Missing Workflow instance");
       return {
         status: async () => ({ status: "running" }),
-        sendEvent: async ({ payload }) => { reportEvents.set(id, payload); },
+        terminate: async () => { terminatedReports.add(id); },
+        sendEvent: async ({ payload }) => {
+          reportEvents.set(id, payload);
+          if (reportDeliveryErrors.has(id)) throw new Error("Workflow delivery acknowledgement lost");
+        },
       };
     },
   };
@@ -125,7 +135,7 @@ export async function createWorld() {
   /** Connects a real MCP client, as one person, to a server built the way the Worker builds it. */
   async function withClient<T>(person: Person, use: (client: Client) => Promise<T>) {
     const ctx: TenantContext = { ...person, requestId: crypto.randomUUID() };
-    const server = buildServer({ ctx, withCompany: tenantDb(env, ctx, connect), cache, embedder, userState: userStateFor(userStates, ctx), importQueue, reportWorkflow });
+    const server = buildServer({ ctx, withCompany: tenantDb(env, ctx, connect), cache, embedder, userState: userStateFor(userStates, ctx), importQueue, reportWorkflow, findReportPrincipal: findReportPrincipal(ctx.orgId) });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
     const client = new Client({ name: "tenancy-tests", version: "1.0.0" });
@@ -144,7 +154,7 @@ export async function createWorld() {
    */
   async function rpc(person: Person, method: string, params: Record<string, unknown> = {}) {
     const ctx: TenantContext = { ...person, requestId: crypto.randomUUID() };
-    const handler = createMcpHandler(() => buildServer({ ctx, withCompany: tenantDb(env, ctx, connect), cache, embedder, userState: userStateFor(userStates, ctx), importQueue, reportWorkflow }), { route: "/mcp", corsOptions: false });
+    const handler = createMcpHandler(() => buildServer({ ctx, withCompany: tenantDb(env, ctx, connect), cache, embedder, userState: userStateFor(userStates, ctx), importQueue, reportWorkflow, findReportPrincipal: findReportPrincipal(ctx.orgId) }), { route: "/mcp", corsOptions: false });
     const response = await handler.fetch(rpcRequest(method, params), {});
     const body = await response.json() as { result?: Record<string, any>; error?: { message: string } }; // eslint-disable-line -- test helper reads many shapes
     return { status: response.status, result: body.result, error: body.error };
@@ -163,7 +173,7 @@ export async function createWorld() {
   }
 
   return {
-    shared, dedicated, env, cache, embedder, reached, clock, userStates, importMessages, reportInstances, reportEvents, connect, call, withClient, rpc,
+    shared, dedicated, env, cache, embedder, reached, clock, userStates, importMessages, reportInstances, reportEvents, reportDeliveryErrors, terminatedReports, reportPrincipals, connect, call, withClient, rpc,
     databaseOf: (org: string) => (org === ridge ? dedicated : shared),
     close: async () => { await shared.close(); await dedicated.close(); },
   };

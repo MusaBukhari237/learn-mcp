@@ -30,4 +30,4 @@ export const reportStatusOutput = z.object({
   runId: z.uuid(), year: reportYear, phase: reportPhase, error: z.string().nullable(),
   approvalRecorded: z.boolean(), summary: reportSummary.nullable(),
 });
-export const approveReportOutput = z.object({ runId: z.uuid(), delivery: z.enum(["sent", "uncertain", "published"]) });
+export const approveReportOutput = z.object({ runId: z.uuid(), delivery: z.enum(["sent", "failed", "published"]) });

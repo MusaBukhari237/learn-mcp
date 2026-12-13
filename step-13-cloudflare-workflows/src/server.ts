@@ -11,6 +11,7 @@ import { attachSkills } from "./skills";
 import { registerWidgetResources } from "./widget-resources";
 import { registerSearchTools } from "./search-tools";
 import { registerSalesTools } from "./sales-tools";
+import type { FindReportPrincipal } from "./report-data";
 import type { TenantContext } from "./tenant";
 import type { UserStateClient } from "./user-state-client";
 import { limitWriteTools } from "./write-limit";
@@ -26,12 +27,13 @@ export interface ServerDeps {
   userState: UserStateClient;
   importQueue: ImportProducer;
   reportWorkflow: ReportWorkflow;
+  findReportPrincipal: FindReportPrincipal;
   /** Tools that need the auth database (members, invitations). Absent in database-only tests. */
   registerMembership?: (server: McpServer) => void;
 }
 
 // One server per request, built from the tenant context. The tenant is fixed here, once.
-export function buildServer({ ctx, withCompany, cache, embedder, userState, importQueue, reportWorkflow, registerMembership }: ServerDeps) {
+export function buildServer({ ctx, withCompany, cache, embedder, userState, importQueue, reportWorkflow, findReportPrincipal, registerMembership }: ServerDeps) {
   const server = new McpServer({ name: "learn-mcp-step-13", version: "1.0.0" }, {
     capabilities: { tools: { listChanged: false } },
   });
@@ -42,7 +44,7 @@ export function buildServer({ ctx, withCompany, cache, embedder, userState, impo
   registerOrderTools(server, ctx, withCompany, cache);
   registerDraftTools(server, withCompany, userState);
   registerImportTools(server, ctx, withCompany, importQueue);
-  registerReportTools(server, ctx, withCompany, reportWorkflow);
+  registerReportTools(server, ctx, withCompany, reportWorkflow, findReportPrincipal);
   registerSettingsTools(server, ctx, withCompany, cache);
   registerPlaybookTools(server, ctx, withCompany);
   attachSkills(server, withCompany);

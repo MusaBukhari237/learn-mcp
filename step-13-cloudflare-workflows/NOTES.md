@@ -10,11 +10,15 @@
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes, kept DCR without outbound callbacks, and capped approved HTTPS metadata at 64 KiB and five seconds.
+I accept invitations in one D1 transaction after the operator verifies the mailbox, and merge partial settings and playbook updates in Postgres.
+
 - The Workflow saves each named step's result. It reads orders using a date and order-ID cursor in pages of 200. The scan uses a single repeatable-read Neon transaction so each page sees the same orders. I cap one run at 50,000 orders to bound the transaction and return a clear failure when the cap is exceeded.
 - The page totals and the phase change commit together. If a successful commit loses its reply, the next attempt sees the new phase and skips the scan. Calculating the short summary is a read. Saving it and publishing it both check the phase under a row lock. Each database step can retry up to three times with exponential backoff.
 - `step.waitForEvent` puts the run to sleep until a recorded approval arrives, up to 24 hours. It uses no Worker CPU while waiting. I use a short `step.sleep` after the approval event to demonstrate a durable pause before publish. The publish step re-reads both the approver's role and the starter's membership in D1. A late or forged event cannot supply authority.
+- I keep a UUID for each confirmed CSV import so I can retry with the same key and identical CSV if the first response is lost.
 - The starter and company admins can read a run. Members can't read a coworker's run or approve one. An admin can use a teammate's run ID in the same company to approve it. Status gives a safe error rather than a database error or stack trace.
-- `start_sales_report` can retry an uncertain creation with the same run ID. Cloudflare skips an existing ID when using `createBatch`. Approval records the approver and stable approval ID in Neon before sending the event, so the same approver can resend after an uncertain response.
+- `start_sales_report` can retry an uncertain creation with the same run ID. Cloudflare skips an existing ID when using `createBatch`. I record the approver and approval ID in Neon before sending the event. If delivery fails, I record the reason and stop the run so a late event cannot publish. If a request stops before sending the event, another admin's attempt also stops the run if the former approver has lost authority. The user can start a fresh report.
 
 ## How to run it
 
@@ -50,7 +54,7 @@ npx cf queues create --queue-name learn-mcp-step-13-order-imports-dlq
 npx cf hyperdrive create --body "$(cat hyperdrive.json)"
 ```
 
-I set `STOCKROOM_TENANT_DATABASES` in ignored `.env` from the two owner URLs before `db:migrate:all`. I repeat on the dev branch with its own URLs. The command applies `0011_sales_reports.sql` and its connector privileges. In owner `psql` on each branch I run `ALTER ROLE stockroom_step13_connector LOGIN;` and `\password stockroom_step13_connector`. Connector URLs go in Hyperdrive and the local development environment.
+I set `STOCKROOM_TENANT_DATABASES` in ignored `.env` from the two owner URLs before `db:migrate:all`. I repeat on the dev branch with its own URLs. The command applies `0011_sales_reports.sql`, `0012_import_idempotency.sql` and the connector privileges. In owner `psql` on each branch I run `ALTER ROLE stockroom_step13_connector LOGIN;` and `\password stockroom_step13_connector`. Connector URLs go in Hyperdrive and the local development environment.
 
 I make two private Hyperdrive requests from `hyperdrive.example.json` (shared name `learn-mcp-step-13-neon`, dedicated `learn-mcp-step-13-neon-dedicated-1`) with the matching direct Neon host and database and caching disabled. PowerShell takes `--body (Get-Content hyperdrive.json -Raw)`. I put the two Hyperdrive IDs and the D1 and KV IDs in `cloudflare.config.ts`. I set the HTTPS `BETTER_AUTH_URL` and add a fresh secret to the ignored `.dev.vars.production` file.
 
@@ -62,6 +66,8 @@ npx cf durable-objects namespaces list
 ```
 
 After signing in I get the new company ID from D1's `organization` table and use `npm run db:seed -- "<org-id>" demo-harbor` with the shared database owner URL. For a dedicated company I register its ID with tier `enterprise` and binding `HYPERDRIVE_DEDICATED_1` in D1 `tenants` and seed `demo-ridge` with the dedicated owner URL. The report for 2026 then has sales data.
+
+For the invitation demo, I use a test account whose mailbox a Stockroom operator has independently verified. The operator records that check in this step's D1 database before the invitee opens the link. I follow the operator-assisted verification procedure in [Step 07 notes](../step-07-multi-tenancy/NOTES.md#deploy).
 
 ## Submission checklist evidence
 
@@ -76,7 +82,7 @@ After signing in I get the new company ID from D1's `organization` table and use
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, typecheck and widget build passed. `npm test` passed **68 Worker, 230 Postgres and 92 widget tests (390 total)** with `VITEST_MAX_WORKERS=1` on this machine. The report tests include fault injection on the local Workflow binding and seven Postgres scenarios for paging, retries, scope and approval.
+On Node 24.22.1, I ran typecheck and the full test suite. All 84 Worker, 235 Postgres and 92 widget tests (411 total) passed. The report tests include fault injection on the local Workflow binding and Postgres scenarios for paging, retries, scope and approval.
 
 ## Tenant isolation
 

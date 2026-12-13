@@ -1,7 +1,7 @@
 import type { WorkflowStep, WorkflowStepConfig } from "cloudflare:workers";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { approvalEvent, reportParams } from "../../src/report-contracts";
-import { salesReportJob } from "../../src/report-data";
+import { recordApproval, salesReportJob } from "../../src/report-data";
 import { reportStepNames, runSalesReport } from "../../src/report-run";
 import { tenantDb } from "../../src/tenant-router";
 import { createWorld, people, type World } from "./world";
@@ -143,4 +143,57 @@ it("does not show or approve foreign reports, accept a forged event, or act on a
   });
   expect(await runSalesReport(step, async () => job)).toEqual({ result: "stopped" });
   expect((await status(runId)).data).toMatchObject({ phase: "refused", summary: null });
+});
+
+it("records failed approval delivery before expiry and refuses a late event after demotion", async () => {
+  const { runId, params } = await start();
+  let demoted = false;
+  const job = salesReportJob(tenantDb(world.env, starter, world.connect), runId, params, async (userId) => {
+    if (userId === starter.userId) return starter;
+    return demoted ? { ...admin, role: "member" } : admin;
+  });
+  expect(await job.begin()).toBe(true);
+  expect(await job.scan()).toBe(true);
+  expect(await job.save((await job.calculate())!)).toBe(true);
+
+  world.reportDeliveryErrors.add(runId);
+  const approval = await world.call(admin, "approve_report", { runId });
+  expect(approval.data).toEqual({ runId, delivery: "failed" });
+  expect(world.terminatedReports.has(runId)).toBe(true);
+  demoted = true;
+  expect(await job.publish(world.reportEvents.get(runId))).toBe(false);
+  expect((await status(runId)).data).toMatchObject({
+    phase: "failed", summary: null, approvalRecorded: true, error: expect.stringContaining("could not be delivered"),
+  });
+
+  const otherAdmin = { ...admin, userId: "another-company-admin" };
+  expect((await world.call(otherAdmin, "approve_report", { runId })).isError).toBe(true);
+});
+
+it("closes an undelivered approval when a different admin retries after the first approver loses authority", async () => {
+  const { runId, params } = await start();
+  const routed = tenantDb(world.env, starter, world.connect);
+  const job = salesReportJob(routed, runId, params, async (userId) => userId === starter.userId ? starter : null);
+  expect(await job.begin()).toBe(true);
+  expect(await job.scan()).toBe(true);
+  expect(await job.save((await job.calculate())!)).toBe(true);
+
+  // Simulate an invocation stopping immediately after its database commit.
+  const saved = await recordApproval(routed, runId, { ...admin, requestId: crypto.randomUUID() }, async () => admin);
+  expect(saved?.phase).toBe("awaiting_approval");
+  expect(world.reportEvents.has(runId)).toBe(false);
+  const otherAdmin = { ...admin, userId: "backup-admin" };
+  expect((await world.call(otherAdmin, "approve_report", { runId })).isError).toBe(true);
+
+  world.reportPrincipals.set(admin.userId, { ...admin, role: "member" });
+  try {
+    expect((await world.call(otherAdmin, "approve_report", { runId })).data).toEqual({ runId, delivery: "failed" });
+    expect(world.terminatedReports.has(runId)).toBe(true);
+    expect(await job.publish(saved?.phase === "awaiting_approval" ? saved.payload : undefined)).toBe(false);
+    expect((await status(runId)).data).toMatchObject({
+      phase: "refused", summary: null, error: expect.stringContaining("no longer has authority"),
+    });
+  } finally {
+    world.reportPrincipals.delete(admin.userId);
+  }
 });
