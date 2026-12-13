@@ -2,7 +2,7 @@
 
 **Live MCP URL:** https://learn-mcp-step-03.stockroom-mb237.workers.dev/mcp
 
-**Remote check ? 13 December 2026** ? Created, fetched and listed a synthetic note, discovered summarize_notes and read the matching note:// resource. Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending. This is a public, shared teaching namespace. Use synthetic data only.
+**Remote check · 13 December 2026** — Created, fetched and listed a synthetic note, discovered summarize_notes and read the matching note:// resource. Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending. This is a public, shared teaching namespace. Use synthetic data only.
 
 ## What I built
 

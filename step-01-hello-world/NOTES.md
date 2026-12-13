@@ -2,7 +2,7 @@
 
 **Live MCP URL:** https://learn-mcp-step-01.stockroom-mb237.workers.dev/mcp
 
-**Remote check ? 13 December 2026** ? tools/list returned greet and get_time. The greeting for Lahore was ?Hello, Lahore! Welcome to Stockroom.? Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending.
+**Remote check · 13 December 2026** — tools/list returned greet and get_time. The greeting for Lahore was “Hello, Lahore! Welcome to Stockroom.” Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending.
 
 ## What I built
 

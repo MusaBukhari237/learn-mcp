@@ -57,7 +57,7 @@ export function Demo(){
  }
  return <div className="preview">
    <div className="demo-bar"><div><strong>Offline walkthrough</strong>
-   <p>Sample data ? Changes last until you reload. No supplier is contacted.</p></div>
+   <p>Sample data · Changes last until you reload. No supplier is contacted.</p></div>
    <button onClick={()=>navigate({...sample,view:"overview"})}>Reset</button></div>
    <Inventory key={revision} app={{callServerTool}} {...state}/>
    <aside className="demo-bar">

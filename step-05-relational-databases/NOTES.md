@@ -145,7 +145,7 @@ one customer two cities.
 
 | Item | Evidence |
 | --- | --- |
-| Fork sync, code and push | Code is in this step. Sync and push pending. |
+| Fork sync, code and push | Step code pushed and fork synced with upstream on 13 December 2026. |
 | No secrets | `.dev.vars.example` has placeholders. The private URLs go in ignored files or Worker secrets. |
 | Live Worker and URL | Deploy commands above. Live check and URL pending. |
 | Migrations | `db/migrations`, `npm run db:migrate` and PGlite tests. Neon run pending. |
