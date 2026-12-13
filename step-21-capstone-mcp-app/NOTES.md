@@ -45,6 +45,10 @@ Typecheck, architecture and local Cloudflare staging build passed. 14 Workers te
 
 Run from this step with Node 24.22.1 and npm ci, then npm run typecheck and npm test. The test script builds widgets first. The Postgres tests use PGlite with the restricted connector role. Run npm run check:secrets before committing. Run npm run architecture and follow evals/RUNBOOK.md. No paid model run or manual host pass has been recorded.
 
+## Neon verification ? 13 December 2026
+
+Applied the migrations to a new Neon project on its own step-21 branch. All seven business tables enforce and force RLS. In a rolled-back SQL smoke test under the restricted connector role, two synthetic companies started at 36 units each. The first had two shortages and a PKR 53,260 replenishment. Repeating the movement insert left its count at 86. The second could not read the order and stayed at 36. This checked database constraints and visibility. The Worker and OAuth flow still need remote verification.
+
 ## Deployment
 
 See RELEASE.md for the isolated staging and production resources, release gates and rollback.

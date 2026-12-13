@@ -1,6 +1,8 @@
 # Step 03: Resources and Prompts — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+**Live MCP URL:** https://learn-mcp-step-03.stockroom-mb237.workers.dev/mcp
+
+**Remote check ? 13 December 2026** ? Created, fetched and listed a synthetic note, discovered summarize_notes and read the matching note:// resource. Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending. This is a public, shared teaching namespace. Use synthetic data only.
 
 ## What I built
 
@@ -70,8 +72,7 @@ npx cf auth login
 npx cf kv namespaces create learn-mcp-step-03-notes
 ```
 
-Replace `replace-with-step-03-kv-id` in `cloudflare.config.ts` with the
-returned ID, then run `npx cf deploy`. Append `/mcp` to the printed URL.
+Set `STOCKROOM_STEP_03_KV_ID` to the namespace ID in your deployment environment, then run `npx cf deploy`. Append `/mcp` to the printed URL.
 Select **No sign in** in the clients.
 
 ## Submission checklist evidence
@@ -82,9 +83,9 @@ Select **No sign in** in the clients.
 | Secrets | No secret bindings. The KV ID is a placeholder. |
 | Resources and prompt | `src/note-primitives.ts` and `test/primitives.test.ts`. |
 | Notification | Worker test and local HTTP stream verified on create and delete. |
-| Live URL and client checks | Deploy and connect both clients. Check resource and prompt controls. |
+| Live URL and client checks | Deployed. Connect both clients. Check resource and prompt controls. |
 | Screenshots | Capture `claude.png` and `chatgpt.png`. Use the fallbacks below where needed. |
-| Notes and reflection | URL placeholder above and reflection below. |
+| Notes and reflection | Live URL above and reflection below. |
 | Tag and form submission | Create `step-03-done` and update the form after verification. |
 
 ## Tests

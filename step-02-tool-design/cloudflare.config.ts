@@ -6,7 +6,7 @@ export default defineConfig({
     name: "learn-mcp-step-02",
     entrypoint,
     env: {
-      NOTES: bindings.kv({ id: "replace-with-step-02-kv-id" }),
+      NOTES: bindings.kv({ id: process.env.STOCKROOM_STEP_02_KV_ID ?? "replace-with-step-02-kv-id" }),
     },
     compatibilityDate: "2026-12-12",
   },

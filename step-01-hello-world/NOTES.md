@@ -1,6 +1,8 @@
 # Step 01: Hello World — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+**Live MCP URL:** https://learn-mcp-step-01.stockroom-mb237.workers.dev/mcp
+
+**Remote check ? 13 December 2026** ? tools/list returned greet and get_time. The greeting for Lahore was ?Hello, Lahore! Welcome to Stockroom.? Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending.
 
 ## What I built
 
@@ -64,10 +66,10 @@ in both clients. Try “Greet Musa using my Stockroom connector.”
 | Fork sync | Confirm upstream sync before submission. |
 | Step code and push | `src/`, `test/` and the configs in this step. Push is pending. |
 | Secrets | No secret bindings or credentials are needed. |
-| Deployment and endpoint | The local `/mcp` smoke test passed. Deploy is pending. |
-| Claude and ChatGPT | Connect and call the tools after deploy. |
+| Deployment and endpoint | Local and remote MCP checks passed. |
+| Claude and ChatGPT | Connect and call the tools in both hosts. |
 | Client screenshots | Capture `claude.png` and `chatgpt.png` after the greeting call. |
-| Live URL and reflection | URL placeholder above and reflection below. |
+| Live URL and reflection | Live URL above and reflection below. |
 | Tag and submission | Create `step-01-done` and update the submission form after verification. |
 
 ## Tests

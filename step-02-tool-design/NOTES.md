@@ -1,6 +1,8 @@
 # Step 02: Designing Good Tools — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+**Live MCP URL:** https://learn-mcp-step-02.stockroom-mb237.workers.dev/mcp
+
+**Remote check ? 13 December 2026** ? Created a synthetic note with the demo tag, read it back by ID and found the same ID in list_notes. Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending. This is a public, shared teaching namespace. Use synthetic data only.
 
 ## What I built
 
@@ -56,8 +58,7 @@ npx cf auth login
 npx cf kv namespaces create learn-mcp-step-02-notes
 ```
 
-Replace `replace-with-step-02-kv-id` in `cloudflare.config.ts` with the
-returned namespace ID, then run `npx cf deploy`. Add `/mcp` to the Worker
+Set `STOCKROOM_STEP_02_KV_ID` to the namespace ID in your deployment environment, then run `npx cf deploy`. Add `/mcp` to the Worker
 URL. Choose **No sign in** and use sample notes.
 
 ## Submission checklist evidence
@@ -69,9 +70,9 @@ URL. Choose **No sign in** and use sample notes.
 | Notes tools, schemas and annotations | `src/notes-tools.ts`, `src/note-schemas.ts` and `test/index.test.ts`. |
 | Workers KV persistence | `src/notes-store.ts` and the test that writes and reads across MCP requests. |
 | Bad vs. good tool | `examples/poor-tool-design.ts` and the comparison above. |
-| Deployment and working clients | Deploy and test in both clients. |
+| Deployment and working clients | Deployed. Test in both clients. |
 | Screenshots | Capture `claude.png` and `chatgpt.png` showing a tool choice. |
-| Live URL and reflection | URL placeholder above and reflection below. |
+| Live URL and reflection | Live URL above and reflection below. |
 | Tag and submission | Create `step-02-done` and update the form after verification. |
 
 ## Tests
