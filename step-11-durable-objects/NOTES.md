@@ -15,6 +15,9 @@ The server now keeps small, exact, per-user state in a Cloudflare Durable Object
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes, kept DCR without outbound callbacks, and capped approved HTTPS metadata at 64 KiB and five seconds.
+I accept invitations in one D1 transaction after the operator verifies the mailbox, and merge partial settings and playbook updates in Postgres.
+
 - **The object is named only by the tenant helper.** `userStateFor(namespace, ctx)` calls `tenantObjectName(ctx)`, which gives `org:<orgId>:user:<userId>` from the verified token. No draft tool takes a user or a company (strict schemas, and the "no tool accepts a company or user ID" test now lists them). The same user ID in two companies therefore reaches two different objects.
 - **No McpAgent.** `/mcp` stays the stateless `createMcpHandler`. The object holds application state behind the verified user, not an MCP session. Nothing is kept in a class field: an idle object is evicted from memory, so every value is read from, and written to, storage.
 - **`ctx.storage.kv`, the synchronous API, and a core with no `await`.** The rules (`src/user-state-core.ts`) are plain code over a tiny sync key-value interface. With no `await` between reading the count and writing it, no other call can interleave, so the limit is exact even for truly simultaneous calls. The same core runs in the object and in the Node tests, so the rules tested are the rules deployed.
@@ -63,6 +66,8 @@ Put the IDs in `cloudflare.config.ts` (`…011` and `…120` are placeholders), 
 
 **Prompts to try, in Claude and ChatGPT:** "Start an order for Harbor Clinics: two cold-chain carriers." Then, in later messages, "Add a roll of packing tape", "Show me the draft", "Make the date 1 December", "Submit it". To see the limit: "Clear my draft 25 times, one call at a time" (some clients run parallel calls one after another while the limit refills, so ask for enough calls to pass it at that pace). The error should tell the model how long to wait.
 
+For the invitation demo, I use a test account whose mailbox a Stockroom operator has independently verified. The operator records that check in this step's D1 database before the invitee opens the link. I follow the operator-assisted verification procedure in [Step 07 notes](../step-07-multi-tenancy/NOTES.md#deploy).
+
 ## Submission checklist evidence
 
 | Item | Evidence |
@@ -79,7 +84,7 @@ Put the IDs in `cloudflare.config.ts` (`…011` and `…120` are placeholders), 
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passes **65 Worker-runtime tests, 216 Postgres tests and 92 widget tests (373 in all)**. New in this step: `test/tenancy/drafts.pg.test.ts` (16), `test/user-state.test.ts` (7, on the real Durable Object), and the four draft tools in the "no tool accepts a company or user ID" list.
+On Node 24.22.1, I ran typecheck and the full test suite. All 81 Worker, 218 Postgres and 92 widget tests (391 total) passed. New in this step: `test/tenancy/drafts.pg.test.ts` (16), `test/user-state.test.ts` (7, on the real Durable Object), and the four draft tools in the "no tool accepts a company or user ID" list.
 
 ## Tenant isolation
 
