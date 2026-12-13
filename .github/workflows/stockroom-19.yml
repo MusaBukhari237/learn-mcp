@@ -1,0 +1,86 @@
+name: Stockroom 19
+on:
+  push:
+    paths: ['step-19-generative-ui-dashboard/**', '.github/workflows/stockroom-19.yml']
+  pull_request:
+    paths: ['step-19-generative-ui-dashboard/**', '.github/workflows/stockroom-19.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: step-19-generative-ui-dashboard
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: step-19-generative-ui-dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run check:secrets
+      - run: sh scripts/check-architecture.sh
+      - run: npm run typecheck
+      - run: npm test
+  staging:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_RELEASES_19 == 'true'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: step-19-staging
+    concurrency: step-19-staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+      - run: npm ci
+      - run: npm run deploy:staging
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          STOCKROOM_STAGING_D1_ID: ${{ vars.D1_ID }}
+          STOCKROOM_STAGING_KV_ID: ${{ vars.KV_ID }}
+          STOCKROOM_STAGING_SHARED_ID: ${{ vars.SHARED_ID }}
+          STOCKROOM_STAGING_DEDICATED_ID: ${{ vars.DEDICATED_ID }}
+          STOCKROOM_STAGING_SUBDOMAIN: ${{ vars.SUBDOMAIN }}
+          STOCKROOM_STAGING_DOMAIN: ${{ vars.DOMAIN }}
+      - run: node scripts/staging-smoke.mjs && npm run evals
+        env:
+          STAGING_MCP_URL: ${{ vars.STAGING_MCP_URL }}
+          STAGING_MCP_TOKEN: ${{ secrets.STAGING_MCP_TOKEN }}
+          SECOND_TENANT_TOKEN: ${{ secrets.SECOND_TENANT_TOKEN }}
+          OWN_CANARY: ${{ vars.OWN_CANARY }}
+          SECOND_CANARY: ${{ vars.SECOND_CANARY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: routing-19
+          path: step-19-generative-ui-dashboard/evals/run-*.md
+  production:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_RELEASES_19 == 'true'
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: step-19-production
+    concurrency: step-19-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+      - run: npm ci
+      - run: npm run deploy:production
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          STOCKROOM_PRODUCTION_D1_ID: ${{ vars.D1_ID }}
+          STOCKROOM_PRODUCTION_KV_ID: ${{ vars.KV_ID }}
+          STOCKROOM_PRODUCTION_SHARED_ID: ${{ vars.SHARED_ID }}
+          STOCKROOM_PRODUCTION_DEDICATED_ID: ${{ vars.DEDICATED_ID }}
+          STOCKROOM_PRODUCTION_SUBDOMAIN: ${{ vars.SUBDOMAIN }}
+          STOCKROOM_PRODUCTION_DOMAIN: ${{ vars.DOMAIN }}
+

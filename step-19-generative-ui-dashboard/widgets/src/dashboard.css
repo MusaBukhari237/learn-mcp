@@ -1,0 +1,5 @@
+@import "./metrics.css";
+@import "./tables.css";
+.dashboard{display:grid;gap:14px;padding:12px;background:var(--page)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:470px){.pair{grid-template-columns:1fr}}

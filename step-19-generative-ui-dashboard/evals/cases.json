@@ -1,0 +1,281 @@
+[
+  {
+    "id": 1,
+    "prompt": "Show my newest five orders",
+    "tool": "list_orders",
+    "args": {
+      "limit": 5
+    },
+    "widget": "orders"
+  },
+  {
+    "id": 2,
+    "prompt": "List orders for customer C12",
+    "tool": "list_orders",
+    "args": {
+      "customerId": "C12"
+    },
+    "widget": "orders"
+  },
+  {
+    "id": 3,
+    "prompt": "Which orders include SKU kettle?",
+    "tool": "list_orders",
+    "args": {
+      "productId": "kettle"
+    },
+    "widget": "orders"
+  },
+  {
+    "id": 4,
+    "prompt": "List orders received in January 2026",
+    "tool": "list_orders",
+    "args": {
+      "from": "2026-01-01",
+      "through": "2026-01-31"
+    },
+    "widget": "orders"
+  },
+  {
+    "id": 5,
+    "prompt": "Rank revenue by customer",
+    "tool": "get_sales_summary",
+    "args": {
+      "by": "customer"
+    },
+    "widget": "sales"
+  },
+  {
+    "id": 6,
+    "prompt": "Plot sales by month",
+    "tool": "get_sales_summary",
+    "args": {
+      "by": "month"
+    },
+    "widget": "sales"
+  },
+  {
+    "id": 7,
+    "prompt": "Rank products by revenue for March 2026",
+    "tool": "get_sales_summary",
+    "args": {
+      "by": "product",
+      "from": "2026-03-01",
+      "through": "2026-03-31"
+    },
+    "widget": "sales"
+  },
+  {
+    "id": 8,
+    "prompt": "Open a new order form",
+    "tool": "open_order_form",
+    "args": {},
+    "widget": "order-entry"
+  },
+  {
+    "id": 9,
+    "prompt": "Let me enter a sale using a form",
+    "tool": "open_order_form",
+    "args": {},
+    "widget": "order-entry"
+  },
+  {
+    "id": 10,
+    "prompt": "What sales database tables are available?",
+    "tool": "describe_schema",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 11,
+    "prompt": "Compare the flat and normalized schema",
+    "tool": "compare_designs",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 12,
+    "prompt": "Show the latest three company events",
+    "tool": "list_recent_events",
+    "args": {
+      "limit": 3
+    },
+    "widget": null
+  },
+  {
+    "id": 13,
+    "prompt": "Which companies can I connect to?",
+    "tool": "list_my_companies",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 14,
+    "prompt": "What currency does my company use?",
+    "tool": "get_company_settings",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 15,
+    "prompt": "List our company members",
+    "tool": "list_company_members",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 16,
+    "prompt": "What is in my order draft?",
+    "tool": "view_draft",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 17,
+    "prompt": "Discard my current draft",
+    "tool": "clear_draft",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 18,
+    "prompt": "Submit my current order draft",
+    "tool": "submit_draft",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 19,
+    "prompt": "Who edited our company playbook? Show the current playbook.",
+    "tool": "get_company_playbook",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 20,
+    "prompt": "Show the last ten audited calls",
+    "tool": "list_audit_log",
+    "args": {
+      "limit": 10
+    },
+    "widget": null
+  },
+  {
+    "id": 21,
+    "prompt": "Start the standard annual sales report for 2025",
+    "tool": "start_sales_report",
+    "args": {
+      "year": 2025
+    },
+    "widget": null
+  },
+  {
+    "id": 22,
+    "prompt": "Generate the report for April through June 2026",
+    "tool": "generate_sales_report",
+    "args": {
+      "from": "2026-04",
+      "to": "2026-06"
+    },
+    "widget": "task-status"
+  },
+  {
+    "id": 23,
+    "prompt": "Search policy with the exact question 'Can I return a damaged item?'",
+    "tool": "search_sales_policy",
+    "args": {
+      "question": "Can I return a damaged item?"
+    },
+    "widget": null
+  },
+  {
+    "id": 24,
+    "prompt": "Search the catalog for 'warm drinks on the road'",
+    "tool": "find_products",
+    "args": {
+      "question": "warm drinks on the road"
+    },
+    "widget": null
+  },
+  {
+    "id": 25,
+    "prompt": "Show all revenue by product",
+    "tool": "get_sales_summary",
+    "args": {
+      "by": "product"
+    },
+    "widget": "sales"
+  },
+  {
+    "id": 26,
+    "prompt": "Show open draft without changing it",
+    "tool": "view_draft",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 27,
+    "prompt": "Rank customers by sales since 1 May 2026",
+    "tool": "get_sales_summary",
+    "args": {
+      "by": "customer",
+      "from": "2026-05-01"
+    },
+    "widget": "sales"
+  },
+  {
+    "id": 28,
+    "prompt": "List two recent events only",
+    "tool": "list_recent_events",
+    "args": {
+      "limit": 2
+    },
+    "widget": null
+  },
+  {
+    "id": 29,
+    "prompt": "Show all company settings",
+    "tool": "get_company_settings",
+    "args": {},
+    "widget": null
+  },
+  {
+    "id": 30,
+    "prompt": "List the 12 most recent orders",
+    "tool": "list_orders",
+    "args": {
+      "limit": 12
+    },
+    "widget": "orders"
+  },
+  {
+    "id": 31,
+    "prompt": "Show the May 2026 sales dashboard, focus on overview",
+    "tool": "review_sales_month",
+    "args": {
+      "month": "2026-05",
+      "focus": "overview"
+    },
+    "widget": "review"
+  },
+  {
+    "id": 32,
+    "prompt": "Show the May 2026 sales dashboard, focus on trend",
+    "tool": "review_sales_month",
+    "args": {
+      "month": "2026-05",
+      "focus": "trend"
+    },
+    "widget": "review"
+  },
+  {
+    "id": 33,
+    "prompt": "Show the May 2026 sales dashboard, focus on accounts",
+    "tool": "review_sales_month",
+    "args": {
+      "month": "2026-05",
+      "focus": "accounts"
+    },
+    "widget": "review"
+  }
+]
