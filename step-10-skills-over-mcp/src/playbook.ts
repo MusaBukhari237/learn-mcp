@@ -51,21 +51,18 @@ export async function readPlaybook(sql: Sql, orgId: string): Promise<Playbook | 
 
 /** Merges the change into what is stored and bumps the revision, in one statement and one transaction. */
 export async function savePlaybook(sql: Sql, orgId: string, userId: string, change: z.infer<typeof playbookUpdate>): Promise<Playbook> {
-  const current = await readPlaybook(sql, orgId);
-  const next = {
-    monthlyTargetCents: change.monthlyTargetCents === undefined ? current?.monthlyTargetCents ?? null : change.monthlyTargetCents,
-    productTerms: change.productTerms ?? current?.productTerms ?? [],
-    signOffSteps: change.signOffSteps ?? current?.signOffSteps ?? [],
-  };
   const { rows } = await sql.query<Row & Record<string, unknown>>(`
     INSERT INTO company_playbooks (org_id, monthly_target_cents, product_terms, sign_off_steps, updated_by)
-    VALUES ($1, $2, $3::jsonb, $4::jsonb, $5)
-    ON CONFLICT (org_id) DO UPDATE SET monthly_target_cents = excluded.monthly_target_cents,
-      product_terms = excluded.product_terms, sign_off_steps = excluded.sign_off_steps,
+    VALUES ($1, $2::bigint, COALESCE($3::jsonb, '[]'), COALESCE($4::jsonb, '[]'), $5)
+    ON CONFLICT (org_id) DO UPDATE SET
+      monthly_target_cents = CASE WHEN $6::boolean THEN excluded.monthly_target_cents ELSE company_playbooks.monthly_target_cents END,
+      product_terms = COALESCE($3, company_playbooks.product_terms),
+      sign_off_steps = COALESCE($4, company_playbooks.sign_off_steps),
       revision = company_playbooks.revision + 1, updated_by = excluded.updated_by, updated_at = now()
     WHERE company_playbooks.org_id = $1
     RETURNING ${columns}
-  `, [orgId, next.monthlyTargetCents, JSON.stringify(next.productTerms), JSON.stringify(next.signOffSteps), userId]);
+  `, [orgId, change.monthlyTargetCents ?? null, change.productTerms === undefined ? null : JSON.stringify(change.productTerms),
+    change.signOffSteps === undefined ? null : JSON.stringify(change.signOffSteps), userId, change.monthlyTargetCents !== undefined]);
   return toPlaybook(rows[0]);
 }
 

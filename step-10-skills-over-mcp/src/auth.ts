@@ -2,7 +2,7 @@ import { cimd } from "@better-auth/cimd";
 import { mcp } from "@better-auth/mcp";
 import { getOAuthProviderState } from "@better-auth/oauth-provider";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { jwt, organization } from "better-auth/plugins";
 import { D1Dialect } from "kysely-d1";
 import { fetchClientMetadataResource, isClientMetadataUrl } from "./client-metadata";
@@ -10,6 +10,17 @@ import { readCompany } from "./company-selection";
 import { getPrincipal, type Principal } from "./tenant";
 
 export const authBasePath = "/api/auth";
+
+const publicAuthPaths = new Set([
+  "/sign-up/email", "/sign-in/email", "/sign-out",
+  "/oauth2/authorize", "/oauth2/continue", "/oauth2/consent",
+  "/oauth2/register", "/oauth2/token", "/oauth2/revoke", "/oauth2/introspect",
+  "/oauth2/userinfo", "/oauth2/end-session", "/oauth2/end-session/confirm", "/jwks",
+].map((path) => authBasePath + path));
+
+export function isPublicAuthPath(path: string) {
+  return publicAuthPaths.has(path);
+}
 export const salesScope = "mcp:sales";
 
 type FindMembership = (userId: string, orgId: string) => Promise<Principal | null>;
@@ -48,6 +59,20 @@ export function buildAuth(
     secret,
     trustedOrigins: [origin],
     disabledPaths: ["/token"],
+    hooks: {
+      before: createAuthMiddleware(async ({ path, body }) => {
+        if (path !== "/oauth2/register") return;
+        // DCR remains available for clients that have not moved to CIMD.
+        // Only CIMD has a controlled transport for client-supplied outbound HTTP.
+        if (["backchannel_logout_uri", "backchannel_logout_session_required", "jwks_uri"]
+          .some((field) => body?.[field] !== undefined)) {
+          throw new APIError("BAD_REQUEST", {
+            error: "invalid_client_metadata",
+            error_description: "Dynamic registration does not support metadata that requires outbound HTTP.",
+          });
+        }
+      }),
+    },
     emailAndPassword: { enabled: true, minPasswordLength: 12 },
     session: { cookieCache: { enabled: false } },
     rateLimit: { enabled: true, storage: "database" },

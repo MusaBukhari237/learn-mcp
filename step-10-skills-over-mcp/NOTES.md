@@ -19,6 +19,9 @@ Around them:
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes, kept DCR without outbound callbacks, and capped approved HTTPS metadata at 64 KiB and five seconds.
+I accept invitations in one D1 transaction after the operator verifies the mailbox, and merge partial settings and playbook updates in Postgres.
+
 - **Use the SDK's extension, not my own handlers.** `@modelcontextprotocol/server/ext/skills` already does `skills/list`, `skills/get`, reading files with `resources/read`, size and digest per file, and the capability. What it cannot know is who is asking and what may be cached, so those are the two things my code decides. A custom `SkillSource` is the hook for exactly that.
 - **One address for everyone, a different body per company.** The playbook is always `skill://stockroom/company-playbook/SKILL.md`. The company is chosen by the verified token (the tenant context the server was built with), never by the address, so there is no address to guess or alter that reaches another company. Guessing a company's name into an address finds nothing (tested). The price of one address is that a public cache would mix companies up, which is why every skills result is private.
 - **`cacheScope: "private"` and `ttlMs: 0`, set explicitly.** I tested `skills/list`, `skills/get` and the file reads in the 2026-07-28 request shape and they all carry both. The in-memory MCP client speaks the older handshake, which has no cache fields, so the cache tests call the same `createMcpHandler` the Worker uses with a 2026-07-28 request, as one company at a time.
@@ -69,6 +72,8 @@ Put the IDs in `cloudflare.config.ts` (`…010` and `…120` are placeholders), 
 
 **How to confirm a skill was used.** In Claude, the skill shows up as a loaded skill in the thread (and the first time, an approval prompt names the server and the skill). The answer should quote the company's own numbers (a target, a term). If the answer sounds generic, the skill was not loaded. The playbook skill's text includes "revision: N", so after an admin edit the model should quote the new revision. In ChatGPT, where support is partial, ask the same questions and expect the model to call `get_company_playbook` instead.
 
+For the invitation demo, I use a test account whose mailbox a Stockroom operator has independently verified. The operator records that check in this step's D1 database before the invitee opens the link. I follow the operator-assisted verification procedure in [Step 07 notes](../step-07-multi-tenancy/NOTES.md#deploy).
+
 ## Submission checklist evidence
 
 | Item | Evidence |
@@ -87,7 +92,7 @@ Put the IDs in `cloudflare.config.ts` (`…010` and `…120` are placeholders), 
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, typecheck and widget build pass, with **58 Worker tests, 196 Postgres tests and 92 widget tests (346 in all)**. I ran the Postgres and widget suites serially on this machine. The invitation regression test covers the Stockroom and Better Auth acceptance endpoints. The skills suite covers routing, caching and the playbook's data boundaries.
+On Node 24.22.1, I ran typecheck and the full test suite. All 74 Worker, 198 Postgres and 92 widget tests (364 total) passed. I ran the Postgres and widget suites serially on this machine. The invitation regression tests cover the protected Stockroom path and the closed raw Better Auth route. The skills suite covers routing, caching and the playbook's data boundaries.
 
 ## Tenant isolation
 
