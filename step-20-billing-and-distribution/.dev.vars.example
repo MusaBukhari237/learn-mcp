@@ -1,0 +1,4 @@
+BETTER_AUTH_SECRET=replace-me-with-openssl-rand-base64-32
+CONFIRMATION_SECRET=replace-me-with-openssl-rand-base64-32
+STRIPE_KEY=replace-me-with-sandbox-key
+STRIPE_WEBHOOK_SECRET=replace-me-with-webhook-secret

@@ -1,0 +1,1 @@
+.plan{background:var(--paper);padding:24px;border-radius:18px;border:1px solid var(--rule);display:grid;gap:12px}.plan h2{text-transform:capitalize;font-size:30px}.plan progress{width:100%;accent-color:var(--blue)}.plan span,.plan p{color:var(--muted)}

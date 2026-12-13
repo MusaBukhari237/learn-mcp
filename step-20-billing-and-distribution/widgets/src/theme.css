@@ -1,0 +1,109 @@
+/* All surface roles are local aliases. A host can override individual variables. */
+:root, [data-theme] {
+  color-scheme:light;
+  --page:#f5f6f9; --surface:#fff; --secondary:#f4f5f8; --ink:#181d2e; --dim:#596378;
+  --line:#e2e5ec; --stroke:#8791a5; --blue:#5054e8; --compare:#7a869e;
+  --green:#08704e; --mint:#e4f6ed; --amber:#925409; --cream:#fff0d5;
+  --red:#b32e40; --blush:#ffeaed; --low:#fffbf2;
+  --shadow:0 1px 2px #151e3706,0 3px 9px #151e3703;
+  --paper:var(--color-background-primary,var(--surface));
+  --soft:var(--color-background-secondary,var(--secondary));
+  --text:var(--color-text-primary,var(--ink));
+  --muted:var(--color-text-secondary,var(--dim));
+  --rule:var(--color-border-secondary,var(--line));
+  --edge:var(--color-border-primary,var(--stroke));
+  --accent:var(--blue);
+  --focus:var(--color-ring-primary,var(--accent));
+  --radius:var(--border-radius-lg,16px);
+  --pad:22px;
+  /* Twelve series colours, each at least 3:1 against the surface, so no breakdown has to repeat one. */
+  --s0:#5054e8; --s1:#0e8c7e; --s2:#a96f08; --s3:#a447b4; --s4:#2f77b8; --s5:#d0436a;
+  --s6:#468a27; --s7:#cc5a22; --s8:#0e8aa8; --s9:#7d6f1f; --s10:#66728a; --s11:#8d4a2e;
+}
+[data-theme=dark] {
+  color-scheme:dark;
+  --page:#101216; --surface:#1a1d24; --secondary:#232731; --ink:#f3f5fc; --dim:#afb8ca;
+  --line:#303641; --stroke:#707b90; --blue:#9da6ff; --compare:#7c889f;
+  --green:#76e7bb; --mint:#173e34; --amber:#ffd08c; --cream:#4b341a;
+  --red:#ff9ea9; --blush:#48262e; --low:#2c271f; --shadow:0 2px 5px #0001;
+  --s0:#9da6ff; --s1:#3fcab5; --s2:#f0b455; --s3:#d58ee0; --s4:#6fb0e8; --s5:#ff7d9d;
+  --s6:#8fd36b; --s7:#ff9a62; --s8:#52cbe8; --s9:#cfc05a; --s10:#a3b0c9; --s11:#d99a78;
+}
+* {box-sizing:border-box}
+body, h1, h2, h3, p, ol, ul {margin:0}
+ul,ol {list-style:none;padding:0}
+#root, [data-theme] {
+  color:var(--text);
+  font:400 14px/1.45 var(--font-sans, -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
+  font-variant-numeric:tabular-nums lining-nums;
+  -webkit-font-smoothing:antialiased;
+  overflow-wrap:anywhere;
+}
+#root,.column,.dashboard {container-type:inline-size}
+button,input,select {font:inherit;color:inherit;font-variant-numeric:inherit;min-width:0}
+button,select {cursor:pointer}
+button {
+  background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:0;padding:0;border-radius:7px;min-height:32px;
+  transition:background .15s,color .15s,box-shadow .15s,transform .15s;
+}
+button:not(:disabled):active {transform:scale(.97)}
+button:disabled,input:disabled,select:disabled {cursor:default;opacity:.52}
+:focus-visible {outline:3px solid var(--focus);outline-offset:2px}
+svg {display:block;flex-shrink:0}
+strong,b,h3,th {font-weight:600}
+h3 {font-size:16px;line-height:1.35;letter-spacing:-.025em}
+small {display:block;font-size:12px;font-weight:400;line-height:1.5;color:var(--muted)}
+.sr {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.card {
+  min-width:0;background:var(--paper);border:1px solid var(--rule);border-radius:var(--radius);
+  box-shadow:var(--shadow-sm,var(--shadow));padding:var(--pad);
+}
+.flex,.heading,.pager,.summary,.figure,.notice,.partner,.complete,.account,.legend,.comparison {
+  display:flex;align-items:center;gap:10px;
+}
+.flex,.heading,.pager,.summary {justify-content:space-between}
+.heading,.summary,.figure,.legend,.comparison {flex-wrap:wrap}
+.heading {min-height:32px}
+.switch {display:inline-flex;align-items:center;border-radius:10px;background:var(--soft);padding:3px;gap:2px}
+.switch button,.mobileSort button {
+  color:var(--muted);min-height:30px;min-width:34px;padding:0 9px;font-weight:550;font-size:12px;
+}
+.switch button[aria-pressed=true] {color:var(--text);background:var(--paper);box-shadow:0 1px 4px #141c3721,0 0 0 1px #141c3706}
+.switch button:hover:not(:disabled),.mobileSort button:hover {color:var(--text);background:var(--paper)}
+.good {color:var(--color-text-success,var(--green));background:var(--color-background-success,var(--mint))}
+.bad {color:var(--color-text-danger,var(--red));background:var(--color-background-danger,var(--blush))}
+.warn {color:var(--color-text-warning,var(--amber));background:var(--color-background-warning,var(--cream))}
+.neutral {color:var(--muted);background:var(--soft)}
+.blue {color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--paper))}
+.badge,.delta {display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:1.35;font-weight:600;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.badge::before {content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+.delta {gap:2px;padding:3px 7px;border-radius:6px}
+.notice {align-items:flex-start;color:var(--muted);gap:12px;font-size:13px}
+.notice svg {margin-top:1px;color:var(--muted)}
+.notice strong {font-size:14px;color:var(--text)}
+.notice p {margin-top:3px}
+.heading + .notice,.breakdown .notice {margin-top:16px}
+.subtitle {color:var(--muted)}
+.omitted {color:var(--muted);font-size:12px}
+.dashboard,.stack {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@container (max-width:500px) {
+  .card {--pad:16px;--radius:var(--border-radius-lg,14px)}
+  .pair,.stack,.dashboard {gap:10px}
+  h3 {font-size:15px}
+  .switch button {min-height:32px}
+  .badge {padding:4px 7px;font-size:11px;gap:4px}
+}
+@container (max-width:319px) {
+  .card {--pad:11px}
+  .pair {grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important;transform:none!important;scroll-behavior:auto!important}
+}
+@media(forced-colors:active) {
+  button, .low, .switch button[aria-pressed=true] {outline:1px solid ButtonText}
+  .switch button[aria-pressed=true] {text-decoration:underline}
+  .plot,.kpi svg,.track {forced-color-adjust:none}
+}
