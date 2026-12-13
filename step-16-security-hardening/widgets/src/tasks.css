@@ -1,0 +1,20 @@
+.task .heading small {margin-top:2px}
+.steps {list-style:none;margin:16px 0 4px;padding:0;display:grid;gap:9px}
+.steps li {display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.steps .mark {display:grid;place-items:center;flex:none;width:22px;aspect-ratio:1;border-radius:50%;border:1px solid var(--rule);font-size:11px;font-weight:600}
+.steps [data-state=done] {color:var(--text)}
+.steps [data-state=done] .mark {background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.steps [data-state=now] {color:var(--text);font-weight:600}
+.steps [data-state=now] .mark {border-color:var(--accent);color:var(--accent)}
+.task .notice {margin-top:16px}
+.task .error {margin:12px 0 0;font-size:12px}
+.summary-report {margin-top:18px;border-top:1px solid var(--rule);padding-top:14px;display:grid;gap:14px}
+.summary-report .figure {display:flex;align-items:baseline;gap:10px;margin:0}
+.summary-report .figure strong {font-size:24px}
+.summary-report h4 {margin:0 0 4px;font-size:13px}
+.summary-report h4 small {color:var(--muted);font-weight:400}
+.summary-report table {font-size:13px}
+.summary-report th,.summary-report td {padding:7px 0}
+.summary-report tr>:first-child {padding-left:0}
+.summary-report tr>:last-child {padding-right:0}
+.task .more {margin:14px calc(var(--pad) * -1) calc(var(--pad) * -1)}
