@@ -18,6 +18,9 @@ I also brought the dashboard parts (KPI tile, breakdown bar, top accounts, notic
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes, kept DCR without outbound callbacks, and capped approved HTTPS metadata at 64 KiB and five seconds.
+I accept invitations in one D1 transaction after the operator verifies the mailbox, and merge partial settings updates in Postgres.
+
 - **Success only on a receipt.** The form says "Order … recorded" only when `create_order` returns a result that `createOrderResult` accepts (a UUID order ID, a line count, a total). `{status:"pending"}`, `{success:true}`, an error, or a thrown call all show a problem, keep the typed values, and warn that a retry can create a second order (the tool is not idempotent). The total shown after success is the server's, not the form's estimate.
 - **The form's request is checked with the server's schema** (`createOrderInput`) before anything is sent. It cannot send a company, a user or a tool name: the tool name is fixed in code and the schema is strict.
 - **No company anywhere in the widget.** The widget has no token and no company ID. Its calls go through the host as the signed-in user, so the tenant context decides everything, like any other call.
@@ -81,6 +84,8 @@ Put the IDs in `cloudflare.config.ts` (the `00000000…009` and `…119` values 
 
 **Prompts to try, as users of two companies:** "Show me my orders" (the table), "Show me orders for harbor-customer from January" (filters), "How are sales going by month?" (the trend), "Which customers bring in the most?" (the ranking), "I want to enter an order" (the form), "Record an order for harbor-customer: 2 harbor-tape" (no form, `create_order` directly).
 
+For the invitation demo, I use a test account whose mailbox a Stockroom operator has independently verified. The operator records that check in this step's D1 database before the invitee opens the link. I follow the operator-assisted verification procedure in [Step 07 notes](../step-07-multi-tenancy/NOTES.md#deploy).
+
 ## Submission checklist evidence
 
 | Item | Evidence |
@@ -96,7 +101,7 @@ Put the IDs in `cloudflare.config.ts` (the `00000000…009` and `…119` values 
 
 ## Tests
 
-From a fresh `npm ci` on Node 24.22.1: typecheck and widget build pass, with **45 Worker tests, 157 Postgres tests and 92 widget tests (294 in all)**. I ran the Postgres and widget suites serially on this machine. The new Worker test checks that the matching but unverified account is denied by both invitation acceptance endpoints.
+On Node 24.22.1, I ran typecheck and the full test suite. All 61 Worker, 158 Postgres and 92 widget tests (311 total) passed. I ran the Postgres and widget suites serially on this machine. Worker tests cover the protected Stockroom invitation path and the closed raw Better Auth route.
 
 The widget tests cover: formatting (USD, JPY, KWD, locale, UTC days, one formatter built once); the shared contracts and per-panel dashboard validation; the orders table (counts agree with rows, sorting, load more, failures, hostile names); the chart (totals, zero-filled months, data table, keyboard, ranking, capped months); the form (receipt only, no receipt, declined, thrown, double submit, validation, focus after success and restart); a real MCP Apps host (theme, locale, style variables, tool results, tool calls); axe; colour contrast of both themes; and the built bundles (self-contained, CSP, size, start without an error).
 
