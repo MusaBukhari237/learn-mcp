@@ -11,6 +11,8 @@ orders for Harbor Clinics and Ridge Grocers, with different IDs and cities.
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes and closed the raw company and invitation APIs. I kept DCR for older clients and limited outbound metadata to the approved HTTPS endpoints, 64 KiB and five seconds.
+
 - In the import, `product_ids`, `product_names`, `category_names`,
   `quantities` and `prices_cents` have bundled cells. Migration 0002
   aligns and splits those cells into one value per column and one line per
@@ -153,8 +155,7 @@ one customer two cities.
 
 ## Tests
 
-I ran `npm ci` and `npm run typecheck` with Node 24.22.1.
-All 26 tests passed, including 21 Worker tests and five Postgres tests.
+On Node 24.22.1, I ran typecheck and the full test suite. All 35 Worker and 5 Postgres tests (40 total) passed.
 
 ## Tenant isolation
 
