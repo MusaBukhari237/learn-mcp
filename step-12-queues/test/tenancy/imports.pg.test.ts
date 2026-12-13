@@ -12,7 +12,7 @@ afterAll(async () => { await world?.close(); });
 
 async function start(...rows: string[]) {
   const offset = world.importMessages.length;
-  const reply = await world.call(people.harborAdmin, "bulk_import_orders", { csv: csv(...rows) });
+  const reply = await world.call(people.harborAdmin, "bulk_import_orders", { csv: csv(...rows), idempotencyKey: crypto.randomUUID() });
   expect(reply.isError).toBe(false);
   return {
     importId: reply.data!.importId as string,
@@ -95,9 +95,35 @@ describe("bulk order imports", () => {
     expect(world.importMessages.at(-1)).toEqual(message);
   });
 
+  it("recovers a lost first response with the same key and saves only one order", async () => {
+    const idempotencyKey = crypto.randomUUID();
+    const request = { idempotencyKey, csv: csv(valid) };
+    const offset = world.importMessages.length;
+    // The first result is unavailable to the caller, but its queue batch was sent.
+    await world.call(people.harborAdmin, "bulk_import_orders", request);
+    const retry = await world.call(people.harborAdmin, "bulk_import_orders", request);
+    expect(retry.isError).toBe(false);
+
+    const messages = world.importMessages.slice(offset);
+    expect(messages).toHaveLength(2);
+    expect(messages[1]).toEqual(messages[0]);
+    expect(retry.data?.importId).toBe(messages[0]!.importId);
+    for (const message of messages) await processImportBatch(company(), message, owner);
+    expect((await status(messages[0]!.importId)).data).toMatchObject({ rowsDone: 1, totalRows: 1, finished: true });
+    expect((await world.shared.query("SELECT import_id FROM imports WHERE idempotency_key = $1", [idempotencyKey])).rows)
+      .toEqual([{ import_id: messages[0]!.importId }]);
+    expect((await world.call(people.harborAdmin, "bulk_import_orders", { ...request, csv: csv(valid + "0") })).isError).toBe(true);
+    expect(world.importMessages.slice(offset)).toHaveLength(2);
+    for (const other of [people.summitAdmin, { ...people.harborAdmin, userId: "another-admin" }]) {
+      const separate = await world.call(other, "bulk_import_orders", request);
+      expect(separate.isError).toBe(false);
+      expect(separate.data?.importId).not.toBe(retry.data?.importId);
+    }
+  });
+
   it("rejects a company or user ID in tool arguments", async () => {
     for (const field of ["orgId", "userId"]) {
-      expect((await world.call(people.harborAdmin, "bulk_import_orders", { csv: csv(valid), [field]: "other" })).isError).toBe(true);
+      expect((await world.call(people.harborAdmin, "bulk_import_orders", { csv: csv(valid), idempotencyKey: crypto.randomUUID(), [field]: "other" })).isError).toBe(true);
       expect((await world.call(people.harborAdmin, "get_import_status", { importId: crypto.randomUUID(), [field]: "other" })).isError).toBe(true);
     }
   });

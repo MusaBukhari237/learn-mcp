@@ -62,7 +62,7 @@ export function registerCompanyTools(
   });
 
   server.registerTool("invite_member", {
-    description: "Invite a person to your connected company by email. Company owners and admins only. The server sends no email: give the returned link to the person yourself. They open it while signed in with the same email address.",
+    description: "Invite a person to your connected company by email. Company owners and admins only. The server sends no email: give the returned link to the person yourself. They open it while signed in with the same email address after a Stockroom operator has verified their mailbox.",
     inputSchema: z.strictObject({
       email: email.describe("The invitee's email address."),
       role: z.enum(["member", "admin"]).default("member").describe("Role in your company."),
@@ -87,9 +87,12 @@ export function registerCompanyTools(
     });
     let invitation = pending && new Date(pending.expiresAt) > new Date() ? pending : null;
     if (invitation && invitation.role !== input.role) {
-      invitation = await adapter.update<{ id: string; role: string; expiresAt: Date }>({
-        model: "invitation", where: [{ field: "id", value: invitation.id }], update: { role: input.role },
-      });
+      invitation = await primary().prepare(`
+        UPDATE "invitation" SET role = ?
+        WHERE id = ? AND "organizationId" = ? AND status = 'pending'
+        RETURNING id, role, "expiresAt"
+      `).bind(input.role, invitation.id, ctx.orgId).first<{ id: string; role: string; expiresAt: Date }>();
+      if (!invitation) return toolError("The invitation was used or closed. Check company membership and try again.");
     }
     invitation ??= await adapter.create<Record<string, unknown>, { id: string; role: string; expiresAt: Date }>({
       model: "invitation",

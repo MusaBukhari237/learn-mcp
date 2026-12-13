@@ -213,7 +213,7 @@ describe("the per-user write limit", () => {
     const args: Record<string, Record<string, unknown>> = {
       add_policy_document: { documentId: "probe", title: "Probe", text: "1. Probe." },
       add_to_draft: { customerId: harborCustomer },
-      bulk_import_orders: { csv: `customer_id,ordered_on,product_id,quantity\n${harborCustomer},2026-12-05,${harborProducts[0]},1` },
+      bulk_import_orders: { idempotencyKey: crypto.randomUUID(), csv: `customer_id,ordered_on,product_id,quantity\n${harborCustomer},2026-12-05,${harborProducts[0]},1` },
       clear_draft: {},
       create_order: { customerId: harborCustomer, orderedOn: "2026-12-05", items: [{ productId: harborProducts[0], quantity: 1 }] },
       submit_draft: {},

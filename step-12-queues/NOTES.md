@@ -10,10 +10,13 @@ The Worker stores the import and pending rows in Neon, then sends a message for 
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes, kept DCR without outbound callbacks, and capped approved HTTPS metadata at 64 KiB and five seconds.
+I accept invitations in one D1 transaction after the operator verifies the mailbox, and merge partial settings and playbook updates in Postgres.
+
 - A Queue lets the tool return once delivery is confirmed. The Worker processes the rows later and Cloudflare can deliver a message more than once. I store the row outcome in the transaction that creates the order. Each delivery locks the import and skips rows already recorded, including rows saved before a crash.
 - Messages carry the tenant envelope, import ID and first row. The consumer reads the actual fields from Neon and matches the stored starter and original request ID before doing any work. I clear the input fields as soon as a row reaches a final state.
 - A bad date, quantity, or company-specific customer or product is a row failure. I use a savepoint to roll back any partial order in that case. A temporary database failure retries the message. The main queue allows four delayed retries. Cloudflare groups up to five messages or waits up to two seconds to dispatch. The dead-letter consumer marks pending rows as failed and has its own retry budget.
-- A queue send can succeed while its reply is lost. If delivery is unclear, the tool gives me the ID. Sending the same CSV with that ID uses the same rows and envelope. A retry with changed text or a different account is refused.
+- I keep a UUID for each confirmed CSV import. I retry a lost or uncertain result with the original key and identical CSV. I can also retry by import ID once I have it. Reusing the key with changed CSV is refused.
 - File Uploads is an MCP extension draft. Once a client supports it, I would authorize an upload and issue a short-lived pre-signed R2 URL under the company's `org:<orgId>:` key. The tool would take the upload reference, verify ownership and use the same bounded import logic. This build takes text.
 
 ## How to run it
@@ -50,7 +53,7 @@ npx cf queues create --queue-name learn-mcp-step-12-order-imports-dlq
 npx cf hyperdrive create --body "$(cat hyperdrive.json)"
 ```
 
-I set `STOCKROOM_TENANT_DATABASES` in the ignored `.env` from the two owner URLs before `db:migrate:all`, then repeat on the dev branch with its own URLs. The command applies `0010_order_imports.sql` and grants rights to the step's connector. In owner `psql` on each branch I run `ALTER ROLE stockroom_step12_connector LOGIN;` and `\password stockroom_step12_connector`. I use connector URLs for Hyperdrive and local development.
+I set `STOCKROOM_TENANT_DATABASES` in the ignored `.env` from the two owner URLs before `db:migrate:all`, then repeat on the dev branch with its own URLs. The command applies `0010_order_imports.sql` and `0011_import_idempotency.sql`, then grants rights to the step's connector. In owner `psql` on each branch I run `ALTER ROLE stockroom_step12_connector LOGIN;` and `\password stockroom_step12_connector`. I use connector URLs for Hyperdrive and local development.
 
 I make two private Hyperdrive requests from `hyperdrive.example.json` (shared name `learn-mcp-step-12-neon`, dedicated `learn-mcp-step-12-neon-dedicated-1`). Each uses the corresponding direct Neon host and database, with caching disabled. In PowerShell I pass `--body (Get-Content hyperdrive.json -Raw)`. I put the two returned IDs plus D1 and KV IDs in `cloudflare.config.ts`, set the HTTPS `BETTER_AUTH_URL`, and place a fresh secret in the ignored `.dev.vars.production` file.
 
@@ -62,6 +65,8 @@ npx cf durable-objects namespaces list
 ```
 
 After signing in, I get the new organization ID from the `organization` table in D1. I seed it with `STOCKROOM_OWNER_URL` set to the shared branch owner and `npm run db:seed -- "<org-id>" demo-harbor`. For a dedicated company I first insert `(org_id, 'enterprise', 'HYPERDRIVE_DEDICATED_1')` into the D1 `tenants` table, then seed `demo-ridge` using the dedicated database's owner URL. The sample CSV is for the Harbor seed. I keep queue IDs for monitoring since the metrics command takes an ID.
+
+For the invitation demo, I use a test account whose mailbox a Stockroom operator has independently verified. The operator records that check in this step's D1 database before the invitee opens the link. I follow the operator-assisted verification procedure in [Step 07 notes](../step-07-multi-tenancy/NOTES.md#deploy).
 
 ## Submission checklist evidence
 
@@ -76,7 +81,7 @@ After signing in, I get the new organization ID from the `organization` table in
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1, typecheck and widget build passed. `npm test` passed **67 Worker, 223 Postgres and 92 widget tests (382 total)** with `VITEST_MAX_WORKERS=1` on this machine. The suite includes all seven new import tests, both queue handlers and the inherited write limit applied to the import tool.
+On Node 24.22.1, I ran typecheck and the full test suite. All 83 Worker, 226 Postgres and 92 widget tests (401 total) passed. The suite includes the import regressions, both queue handlers and the inherited write limit applied to the import tool.
 
 ## Tenant isolation
 
@@ -84,7 +89,7 @@ OAuth binds the company to the token. The import ID is matched against the compa
 
 ## Client support
 
-The import uses standard MCP tools. After deploy I will ask both clients to paste `examples/order-import.csv` into `bulk_import_orders`, then to check the returned ID with `get_import_status` until finished. The expected status is one saved row and three failures. I will capture the import and status in `claude.png` and `chatgpt.png`. The inherited company playbook still has its tool fallback where Skills over MCP is unavailable.
+The import uses standard MCP tools. After deploy I will ask both clients to generate and keep an idempotency key before pasting `examples/order-import.csv` into `bulk_import_orders`, then to check the returned ID with `get_import_status` until finished. The expected status is one saved row and three failures. I will capture the import and status in `claude.png` and `chatgpt.png`. The inherited company playbook still has its tool fallback where Skills over MCP is unavailable.
 
 ## Reflection
 

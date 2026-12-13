@@ -1,30 +1,40 @@
 import type { CompanySql, Sql } from "./db";
-import { maxReportedFailures, parseOrderRow, rowsPerMessage, type ImportMessage } from "./import-contracts";
+import { maxReportedFailures, parseOrderRow, rowsPerMessage, type ImportInput, type ImportMessage } from "./import-contracts";
 import { createOrder, UnavailableOrderReference } from "./order-data";
 import { canAdminister, type Principal, type TenantEnvelope } from "./tenant";
 
 export async function prepareImport(
-  withCompany: CompanySql, tenant: TenantEnvelope, id: string | undefined, hash: string, records: string[][],
+  withCompany: CompanySql, tenant: TenantEnvelope, input: Pick<ImportInput, "importId" | "idempotencyKey">,
+  hash: string, records: string[][],
 ) {
   return withCompany(async (sql, orgId) => {
-    if (id !== undefined) {
-      const { rows } = await sql.query<{ requestId: string; finished: boolean }>(`
-        SELECT i.request_id AS "requestId", NOT EXISTS (
-          SELECT 1 FROM import_rows r WHERE r.org_id = $1 AND r.import_id = i.import_id AND r.fields IS NOT NULL
-        ) AS finished
-        FROM imports i WHERE i.org_id = $1 AND i.import_id = $2 AND i.user_id = $3 AND i.csv_hash = $4
-      `, [orgId, id, tenant.userId, hash]);
-      if (!rows[0]) return null;
-      return { importId: id, tenant: { ...tenant, requestId: rows[0].requestId }, finished: rows[0].finished };
+    if (input.idempotencyKey !== undefined) {
+      const importId = crypto.randomUUID();
+      // The unique key serializes concurrent first calls. The job and its
+      // rows commit together, so a replay can pick up a complete job.
+      const { rows } = await sql.query(`
+        INSERT INTO imports (org_id, import_id, user_id, request_id, csv_hash, total_rows, idempotency_key)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        ON CONFLICT (org_id, user_id, idempotency_key) DO NOTHING
+        RETURNING import_id
+      `, [orgId, importId, tenant.userId, tenant.requestId, hash, records.length, input.idempotencyKey]);
+      if (rows.length) {
+        await sql.query(`INSERT INTO import_rows (org_id, import_id, row_no, fields)
+          SELECT $1, $2, row_no::int, fields FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS input(fields, row_no)`,
+        [orgId, importId, JSON.stringify(records)]);
+        return { importId, tenant, finished: false };
+      }
     }
 
-    const importId = crypto.randomUUID();
-    await sql.query(`INSERT INTO imports (org_id, import_id, user_id, request_id, csv_hash, total_rows)
-      VALUES ($1, $2, $3, $4, $5, $6)`, [orgId, importId, tenant.userId, tenant.requestId, hash, records.length]);
-    await sql.query(`INSERT INTO import_rows (org_id, import_id, row_no, fields)
-      SELECT $1, $2, row_no::int, fields FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS input(fields, row_no)`,
-    [orgId, importId, JSON.stringify(records)]);
-    return { importId, tenant, finished: false };
+    const { rows } = await sql.query<{ importId: string; requestId: string; finished: boolean }>(`
+      SELECT i.import_id AS "importId", i.request_id AS "requestId", NOT EXISTS (
+        SELECT 1 FROM import_rows r WHERE r.org_id = $1 AND r.import_id = i.import_id AND r.fields IS NOT NULL
+      ) AS finished
+      FROM imports i WHERE i.org_id = $1 AND i.user_id = $2 AND i.csv_hash = $3
+        AND (i.import_id = $4 OR i.idempotency_key = $5)
+    `, [orgId, tenant.userId, hash, input.importId ?? null, input.idempotencyKey ?? null]);
+    const job = rows[0];
+    return job ? { importId: job.importId, tenant: { ...tenant, requestId: job.requestId }, finished: job.finished } : null;
   });
 }
 
