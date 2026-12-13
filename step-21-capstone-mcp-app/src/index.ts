@@ -1,0 +1,139 @@
+import { requireMcpAuth } from "@better-auth/mcp";
+import { createMcpHandler } from "agents/mcp/server";
+import { env, exports, tracing } from "cloudflare:workers";
+import { z } from "zod";
+import { authBasePath, configuredOrigin, createAuth } from "./auth";
+import { checkRegistration, isExposedAuthRoute, registrationPath } from "./auth-routes";
+import { allScopes, inventoryScope } from "./scopes";
+import { checkClaims, invalidTokenResponse } from "./token-checks";
+import { authUiScript, isAuthPage, renderAuthPage, renderInvitationPage, selectCompany } from "./auth-pages";
+import { registerCompanyTools } from "./company-tools";
+import { acceptInvitation } from "./invitations";
+import { buildServer } from "./server";
+import { getPrincipal, tenantContextSchema, withRequestId } from "./tenant";
+import { tenantDb } from "./tenant-router";
+import { userStateFor } from "./user-state-client";
+
+// The Durable Object class is part of this Worker, so it is exported from the entry module (and declared in cloudflare.config.ts).
+export { UserState } from "./user-state";
+const claimsSchema = z.object({
+  sub: z.string().min(1),
+  azp: z.string().min(1),
+  stockroom_org_id: z.string().min(1),
+  scope: z.string(),
+  exp: z.number(),
+});
+
+const handler = createMcpHandler(({ authInfo }) => {
+  // The tenant context was resolved once for this request, from the verified token and the
+  // membership table. Nothing below reads a company from tool input.
+  const ctx = tenantContextSchema.parse(authInfo?.extra);
+  const origin = configuredOrigin(env.BETTER_AUTH_URL);
+  return buildServer({
+    ctx, withCompany:(fn,opts)=>tracing.enterSpan("db.inventory",()=>tenantDb(env,ctx)(fn,opts)),cache:env.SETTINGS_KV,
+    state:userStateFor(exports.UserState,ctx),current:()=>getPrincipal(env.AUTH_DB,ctx.userId,ctx.orgId),
+    confirmationSecret: env.CONFIRMATION_SECRET,
+    registerMembership: (server) => registerCompanyTools(
+      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET), origin,
+    ),
+  });
+}, { route: "/mcp", corsOptions: false });
+
+const discoveryPaths = new Set([
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-protected-resource/mcp",
+  "/.well-known/oauth-authorization-server",
+  "/.well-known/openid-configuration",
+]);
+
+function privateResponse(response: Response) {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(response.body, { status: response.status, headers });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (request.method === "GET" && path === "/auth-ui.js") return authUiScript();
+
+    const mcp = path === "/mcp";
+    const authApi = path.startsWith(`${authBasePath}/`) || discoveryPaths.has(path);
+    const authPage = request.method === "GET" && isAuthPage(path);
+    const companySelection = request.method === "POST" && path === "/select-company";
+    const invitationPage = request.method === "GET" && path === "/accept-invitation";
+    const invitationAccept = request.method === "POST" && path === "/accept-invitation";
+    if (!mcp && !authApi && !authPage && !companySelection && !invitationPage && !invitationAccept) {
+      return new Response("Not found", { status: 404 });
+    }
+
+    let origin: string;
+    let auth: ReturnType<typeof createAuth>;
+    try {
+      origin = configuredOrigin(env.BETTER_AUTH_URL);
+      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : "Authentication setup failed.");
+      return new Response("Authentication is unavailable.", { status: 503 });
+    }
+    if (url.origin !== origin) return new Response("Unexpected request origin.", { status: 403 });
+    if (authApi && path.startsWith(`${authBasePath}/`)) {
+      // Only the few endpoints the sign-in page and the OAuth flow use are reachable (auth-routes.ts).
+      if (!isExposedAuthRoute(request.method, path)) return new Response("Not found", { status: 404 });
+      if (request.method === "POST" && path === registrationPath) {
+        const checked = await checkRegistration(request);
+        if ("refused" in checked) return checked.refused;
+        return auth.handler(checked.request);
+      }
+    }
+    if (authApi) return auth.handler(request);
+    if (authPage) return renderAuthPage(request, auth, env.AUTH_DB);
+    if (companySelection) return selectCompany(request, auth, env.AUTH_DB, origin);
+    if (invitationPage) return renderInvitationPage(request, auth);
+    if (invitationAccept) {
+      if (request.headers.get("Origin") !== origin) return new Response("Forbidden", { status: 403 });
+      return acceptInvitation(auth, env.AUTH_DB, request);
+    }
+
+    const browserOrigin = request.headers.get("Origin");
+    if (browserOrigin && browserOrigin !== origin) {
+      return new Response("Browser origin is not allowed.", { status: 403 });
+    }
+    const resource = new URL("/mcp", origin);
+    const resourceMetadataUrl = new URL("/.well-known/oauth-protected-resource/mcp", origin).href;
+    const protectedRequest = requireMcpAuth(auth, async (verifiedRequest, claims) => {
+      // The library has checked the signature, issuer, audience and scope. This is the second check, on the claims
+      // themselves: the token must be for this server, still valid, and bound to a company (token-checks.ts).
+      if (checkClaims(claims, { issuer: origin, resource: resource.href, nowSeconds: Math.floor(Date.now() / 1000) }) !== null) {
+        return invalidTokenResponse(resourceMetadataUrl);
+      }
+      const identity = claimsSchema.safeParse(claims);
+      if (!identity.success) return new Response("No company is bound to this token.", { status: 403 });
+      const { sub, azp, stockroom_org_id: orgId, scope, exp } = identity.data;
+      const scopes = scope.split(" ");
+      // Membership, role and tier are read from the database on every request.
+      const principal = await getPrincipal(env.AUTH_DB, sub, orgId);
+      if (!principal) return new Response("Company membership is no longer active.", { status: 403 });
+
+      const token = verifiedRequest.headers.get("Authorization")?.split(/\s+/, 2)[1];
+      if (!token) return new Response("Access token is missing.", { status: 401 });
+      const ctx = withRequestId(principal);
+
+      return handler.fetch(verifiedRequest, {
+        authInfo: {
+          token,
+          clientId: azp,
+          scopes,
+          expiresAt: exp,
+          resource,
+          extra: ctx,
+        },
+      });
+    // Every token needs the base scope. A client that gets a 401 is told to ask for all three, and each tool then
+    // checks the scope of its own level (scopes.ts), so a token with fewer scopes still reads but cannot write.
+    }, { resource: resource.href, issuer: origin, requiredScopes: [inventoryScope], challengeScopes: allScopes });
+
+    return privateResponse(await protectedRequest(request));
+  },
+} satisfies ExportedHandler<Env>;

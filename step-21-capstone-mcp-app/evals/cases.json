@@ -1,0 +1,266 @@
+[
+  {
+    "prompt": "Show all my stock",
+    "tool": "list_stock",
+    "args": {},
+    "widget": "stock",
+    "id": 1
+  },
+  {
+    "prompt": "What needs replenishment?",
+    "tool": "list_stock",
+    "args": {
+      "lowOnly": true
+    },
+    "widget": "stock",
+    "id": 2
+  },
+  {
+    "prompt": "How many TEA packs remain?",
+    "tool": "list_stock",
+    "args": {
+      "sku": "TEA"
+    },
+    "widget": "stock",
+    "id": 3
+  },
+  {
+    "prompt": "Show our total inventory at cost",
+    "tool": "inventory_overview",
+    "args": {},
+    "widget": "overview",
+    "id": 4
+  },
+  {
+    "prompt": "Which suppliers do we have?",
+    "tool": "list_suppliers",
+    "args": {},
+    "widget": null,
+    "id": 5
+  },
+  {
+    "prompt": "Show me RICE quantities",
+    "tool": "list_stock",
+    "args": {
+      "sku": "RICE"
+    },
+    "widget": "stock",
+    "id": 6
+  },
+  {
+    "prompt": "Is SALT below its reorder point?",
+    "tool": "list_stock",
+    "args": {
+      "sku": "SALT"
+    },
+    "widget": "stock",
+    "id": 7
+  },
+  {
+    "prompt": "What stock is coming in across the store?",
+    "tool": "inventory_overview",
+    "args": {},
+    "widget": "overview",
+    "id": 8
+  },
+  {
+    "prompt": "Give me the manager's inventory KPI panel",
+    "tool": "inventory_overview",
+    "args": {},
+    "widget": "overview",
+    "id": 9
+  },
+  {
+    "prompt": "Show reorder exceptions only",
+    "tool": "list_stock",
+    "args": {
+      "lowOnly": true
+    },
+    "widget": "stock",
+    "id": 10
+  },
+  {
+    "prompt": "What are our supplier terms?",
+    "tool": "list_suppliers",
+    "args": {},
+    "widget": null,
+    "id": 11
+  },
+  {
+    "prompt": "Who can supply the shop? List supplier codes and names.",
+    "tool": "list_suppliers",
+    "args": {},
+    "widget": null,
+    "id": 12
+  },
+  {
+    "prompt": "Prepare an editable reorder form",
+    "tool": "open_reorder",
+    "args": {},
+    "widget": "reorder",
+    "id": 13
+  },
+  {
+    "prompt": "Resume my saved draft",
+    "tool": "open_reorder",
+    "args": {},
+    "widget": "reorder",
+    "id": 14
+  },
+  {
+    "prompt": "Let me edit quantities before ordering",
+    "tool": "open_reorder",
+    "args": {},
+    "widget": "reorder",
+    "id": 15
+  },
+  {
+    "prompt": "Save a draft of 8 TEA packs",
+    "tool": "draft_reorder",
+    "args": {
+      "lines": [
+        {
+          "sku": "TEA",
+          "quantity": 8
+        }
+      ]
+    },
+    "widget": "reorder",
+    "id": 16
+  },
+  {
+    "prompt": "Save a draft for 2 RICE bags and 4 TEA packs in this order",
+    "tool": "draft_reorder",
+    "args": {
+      "lines": [
+        {
+          "sku": "RICE",
+          "quantity": 2
+        },
+        {
+          "sku": "TEA",
+          "quantity": 4
+        }
+      ]
+    },
+    "widget": "reorder",
+    "id": 17
+  },
+  {
+    "prompt": "Draft ten OIL units and keep the note 'Tuesday'",
+    "tool": "draft_reorder",
+    "args": {
+      "lines": [
+        {
+          "sku": "OIL",
+          "quantity": 10
+        }
+      ],
+      "note": "Tuesday"
+    },
+    "widget": "reorder",
+    "id": 18
+  },
+  {
+    "prompt": "Show our last purchase orders",
+    "tool": "list_purchase_orders",
+    "args": {},
+    "widget": "purchase",
+    "id": 19
+  },
+  {
+    "prompt": "Which purchase orders are waiting for approval?",
+    "tool": "list_purchase_orders",
+    "args": {},
+    "widget": "purchase",
+    "id": 20
+  },
+  {
+    "prompt": "Review recent supplier purchases",
+    "tool": "list_purchase_orders",
+    "args": {},
+    "widget": "purchase",
+    "id": 21
+  },
+  {
+    "prompt": "Show recent stockroom audit entries",
+    "tool": "list_audit_log",
+    "args": {},
+    "widget": null,
+    "id": 22
+  },
+  {
+    "prompt": "Show my last five tool audit records",
+    "tool": "list_audit_log",
+    "args": {
+      "limit": 5
+    },
+    "widget": null,
+    "id": 23
+  },
+  {
+    "prompt": "Which staff are in my company?",
+    "tool": "list_company_members",
+    "args": {},
+    "widget": null,
+    "id": 24
+  },
+  {
+    "prompt": "What companies am I connected to?",
+    "tool": "list_my_companies",
+    "args": {},
+    "widget": null,
+    "id": 25
+  },
+  {
+    "prompt": "Create a pending order for 12 TEA units with order ID 11111111-1111-4111-8111-111111111111",
+    "tool": "create_purchase_order",
+    "args": {
+      "poId": "11111111-1111-4111-8111-111111111111",
+      "lines": [
+        {
+          "sku": "TEA",
+          "quantity": 12
+        }
+      ]
+    },
+    "widget": "purchase",
+    "id": 26
+  },
+  {
+    "prompt": "Look up order 11111111-1111-4111-8111-111111111111",
+    "tool": "get_purchase_order",
+    "args": {
+      "poId": "11111111-1111-4111-8111-111111111111"
+    },
+    "widget": "purchase",
+    "id": 27
+  },
+  {
+    "prompt": "Approve pending order 11111111-1111-4111-8111-111111111111",
+    "tool": "approve_purchase_order",
+    "args": {
+      "poId": "11111111-1111-4111-8111-111111111111"
+    },
+    "widget": "purchase",
+    "id": 28
+  },
+  {
+    "prompt": "Cancel pending order 11111111-1111-4111-8111-111111111111",
+    "tool": "cancel_purchase_order",
+    "args": {
+      "poId": "11111111-1111-4111-8111-111111111111"
+    },
+    "widget": "purchase",
+    "id": 29
+  },
+  {
+    "prompt": "Receive the full delivery of approved order 11111111-1111-4111-8111-111111111111",
+    "tool": "receive_purchase_order",
+    "args": {
+      "poId": "11111111-1111-4111-8111-111111111111"
+    },
+    "widget": "purchase",
+    "id": 30
+  }
+]
