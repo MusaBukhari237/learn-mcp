@@ -13,6 +13,8 @@ I took the step 05 sales server and made its database access production-ready.
 
 ## Choices I made (and why)
 
+I limited browser auth to the sign-in and connector routes and closed the raw company and invitation APIs. I kept DCR for older clients and limited outbound metadata to the approved HTTPS endpoints, 64 KiB and five seconds.
+
 - **Two roles.** The Neon owner runs migrations and seeds. The connector can only `SELECT` the business tables and `INSERT` into `orders` and `order_items`. It is created in a SQL migration with `NOLOGIN NOINHERIT NOBYPASSRLS`, because a role made in the Neon console joins `neon_superuser` and bypasses every policy. A password is set by hand afterwards.
 - **A repeatable `db/connector.sql`.** A Neon child branch copies the parent's roles and grants. After each migration the runner revokes the earlier step's connector role and grants the current one, and it fails if the connector has `BYPASSRLS`, inheritance or any membership.
 - **`ENABLE` and `FORCE` on all six tables**, one policy for all roles with `USING` and the same `WITH CHECK` on `org_id = current_setting('app.tenant_id', true)`. A query with no company set sees nothing, because the setting is then null. I revoked `TRUNCATE` from the owner and `PUBLIC`, because row-level security does not apply to it.
@@ -89,7 +91,7 @@ Seed my company with `npm run db:seed -- "<organization-id>" demo-harbor` and a 
 
 ## Tests
 
-From a clean `npm ci` on Node 24.22.1: `npm run typecheck` has no errors. `npm test` passes **25 Worker tests and 22 Postgres tests (47 in all)**.
+On Node 24.22.1, I ran typecheck and the full test suite. All 39 Worker and 22 Postgres tests (61 total) passed.
 
 ## Tenant isolation
 

@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { authBasePath, configuredOrigin, createAuth, salesScope } from "./auth";
+import { isPublicAuthPath, configuredOrigin, createAuth, salesScope } from "./auth";
 import { authUiScript, isAuthPage, renderAuthPage, selectCompany } from "./auth-pages";
 import { forTenant } from "./db";
 import { registerOrderTools } from "./order-tools";
@@ -52,7 +52,7 @@ export default {
     if (request.method === "GET" && path === "/auth-ui.js") return authUiScript();
 
     const mcp = path === "/mcp";
-    const authApi = path.startsWith(`${authBasePath}/`) || discoveryPaths.has(path);
+    const authApi = isPublicAuthPath(path) || discoveryPaths.has(path);
     const authPage = request.method === "GET" && isAuthPage(path);
     const companySelection = request.method === "POST" && path === "/select-company";
     if (!mcp && !authApi && !authPage && !companySelection) {
