@@ -1,6 +1,8 @@
 # Step 05: Relational databases and normal forms with Neon — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 ## What I built
 
@@ -151,7 +153,7 @@ one customer two cities.
 | Migrations | `db/migrations`, `npm run db:migrate` and PGlite tests. Neon run pending. |
 | Normalization and ER diagram | Walkthrough and diagram above. |
 | Claude and ChatGPT plus screenshots | Use the prompts above and save `claude.png` and `chatgpt.png` after live checks. |
-| Reflection, tag and submission | Reflection below. Tag and form update pending. |
+| Reflection, tag and submission | Reflection pending. Tag and form update pending. |
 
 ## Tests
 
@@ -166,8 +168,14 @@ parameter, and composite foreign keys prevent cross-company references.
 This step uses a read-only connector and a read-only transaction. Database
 row-level policies arrive in the production-data stage.
 
+## Build findings
+
+- **Finding:** Normalization makes the grouping rule explicit. The normalized revenue query joins to the customer's one recorded city.
+- **Problem and fix:** One spreadsheet cell contained multiple products. I split parallel cells by position before creating stable line numbers.
+- **Open question:** I want to see the database refuse a query when the company is missing, even if I forget the filter.
+
 ## Reflection
 
-- What I learned: Normalization makes the grouping rule explicit. The normalized revenue query joins to the customer's one recorded city.
-- What was hard, and how I got past it: One spreadsheet cell contained multiple products. I split parallel cells by position before creating stable line numbers.
-- What I will learn next on my own: I want to see the database refuse a query when the company is missing, even if I forget the filter.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

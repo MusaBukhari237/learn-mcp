@@ -1,8 +1,9 @@
 # Step 18 · Environment isolation
 
-**Live MCP URL** — Pending deployment. No host screenshots or live results claimed.
-
-**Defence video** — Pending recording.
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___  
+Defence video: pending
 
 The mode changes the Worker, queue, Workflow and authentication names together. D1, KV, domain and Hyperdrive IDs come from the corresponding environment. The suffix also travels into queue routing so a staging delivery cannot be accepted by production. Separate Workers own separate Durable Object namespaces. No live rollout or rollback rehearsal has taken place.
 
@@ -14,12 +15,11 @@ Run from this step with Node 24.22.1 and npm ci, then npm run typecheck and npm 
 
 ## Deployment
 
-See RELEASE.md for the isolated staging and production resources, release gates and rollback.
+See plan.md for the environments, RELEASE.md for the release gates and rollback, REVIEW.md for the review rules and VERIFICATION.md for the evidence.
 Check for an anonymous 401 and discovery metadata, then complete OAuth, use two companies, repeat the checks in Claude and ChatGPT and record evidence before tagging.
 
-## Reflection prompts for the learner
+## Reflection
 
-- What did you learn about build and deployment modes?
-- How did you verify the queue consumer expects the right stage?
-- What would you investigate next about rollback after a migration?
-
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

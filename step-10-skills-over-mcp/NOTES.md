@@ -1,7 +1,9 @@
 # Step 10: Skills over MCP — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
-**Defence video:** _to be recorded_ (this step ends a milestone)
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___  
+Defence video: pending
 
 ## What I built
 
@@ -86,7 +88,7 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Admin-only tool, limits, company text as data | `skills.pg.test.ts`, `playbook.test.ts` |
 | Works in Claude / in ChatGPT, with screenshots | Pending until deployed. Support status below. |
 | Project defence | Pending. To be recorded after deploy (see the plan below). |
-| Reflection | Below. |
+| Reflection | Pending, in my own words. |
 
 **Defence plan (not recorded yet).** One tool end to end: `update_company_playbook` from its schema, through the role check and the tenant helper, to the row, and then the same company's `skills/get`. One tenant-isolation decision: the playbook has one address for everyone, the company comes from the token, so the body is chosen by the token and every result is private; the test is `skills.pg.test.ts`. One change I made: I first compared cache scope with the in-memory client and found it speaks the older handshake with no cache fields, so I called the handler with a 2026-07-28 request instead.
 
@@ -105,8 +107,14 @@ On Node 24.22.1, I ran typecheck and the full test suite. All 74 Worker, 198 Pos
 
 Skills over MCP is a beta extension. Claude supports it (public beta since 24 November 2026: on by default for Pro, Max and Ultra, enabled by an admin on Team); ChatGPT partially. I could not test in either from here. Where a client does not load skills, the rest of the server still works and `get_company_playbook` gives the same facts. Check the [client support matrix](https://modelcontextprotocol.io/extensions/client-matrix) before recording the defence and write the result here.
 
+## Build findings
+
+- **Finding:** a skill from a server is someone else's instructions entering the model's context, so the design question is who may write them. A company's words must be data in a fixed template, with limits, and the digest has to move whenever those words do.
+- **Problem and fix:** I first checked the cache scope through the in-memory client and it was always empty. The 2026-07-28 revision is the one with cache hints, and that client speaks the older handshake, so I called the same handler the Worker uses with a request in the new shape. A hostile-text test also taught me something: a leading U+2028 is removed by `trim()`, so I test it in the middle of a line, where it is refused.
+- **Open question:** what a real client does with the approval prompt when a digest changes, and whether a long playbook is better as a second file the model reads only when needed (progressive disclosure).
+
 ## Reflection
 
-- What I learned: a skill from a server is someone else's instructions entering the model's context, so the design question is who may write them. A company's words must be data in a fixed template, with limits, and the digest has to move whenever those words do.
-- What was hard, and how I got past it: I first checked the cache scope through the in-memory client and it was always empty. The 2026-07-28 revision is the one with cache hints, and that client speaks the older handshake, so I called the same handler the Worker uses with a request in the new shape. A hostile-text test also taught me something: a leading U+2028 is removed by `trim()`, so I test it in the middle of a line, where it is refused.
-- What I will learn next on my own: what a real client does with the approval prompt when a digest changes, and whether a long playbook is better as a second file the model reads only when needed (progressive disclosure).
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

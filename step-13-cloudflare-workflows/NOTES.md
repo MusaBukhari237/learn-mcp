@@ -1,6 +1,8 @@
 # Step 13: Durable Jobs with Cloudflare Workflows — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 ## What I built
 
@@ -78,7 +80,7 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Run retries and approval wait | Workflow runtime test and Postgres tests for a committed-scan replay and wait timeout. |
 | Tenant isolation and authority | Report tests cover foreign IDs, unrelated members, a forged event and wrong envelope, starter removal during a scan, and starter or approver removal and approver demotion between approval and publish. The privilege and data matrix suites include both report tables. |
 | Deployed `/mcp`, Claude and ChatGPT screenshots, push, tag and form | Pending. The live URL goes above after deploy. |
-| Reflection | Below. |
+| Reflection | Pending, in my own words. |
 
 ## Tests
 
@@ -92,8 +94,14 @@ The initial request's verified `orgId`, `userId` and `requestId` travel with the
 
 All three actions are standard MCP tools. After deploy I will ask Claude and ChatGPT to start the 2026 sales report, note its run ID, and check until it is awaiting approval. I will sign in as a company owner or admin, explicitly confirm approval, and check that the status becomes published with totals. I will capture both clients' runs in `claude.png` and `chatgpt.png`.
 
+## Build findings
+
+- **Finding:** a persisted phase also tells a retried step that its last transaction committed.
+- **Problem and fix:** the year needs several pages, but new orders can arrive while they are being read. I used a repeatable-read snapshot and stored only page totals in Postgres.
+- **Open question:** how to expose the run to a client as an MCP Task.
+
 ## Reflection
 
-- What I learned: a persisted phase also tells a retried step that its last transaction committed.
-- What was hard, and how I got past it: the year needs several pages, but new orders can arrive while they are being read. I used a repeatable-read snapshot and stored only page totals in Postgres.
-- What I will learn next on my own: how to expose the run to a client as an MCP Task.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

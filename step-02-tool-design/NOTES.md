@@ -1,6 +1,8 @@
 # Step 02: Designing Good Tools — notes
 
-**Live MCP URL:** https://learn-mcp-step-02.stockroom-mb237.workers.dev/mcp
+Live server: https://learn-mcp-step-02.stockroom-mb237.workers.dev/mcp  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 **Remote check · 13 December 2026** — Created a synthetic note with the demo tag, read it back by ID and found the same ID in list_notes. Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending. This is a public, shared teaching namespace. Use synthetic data only.
 
@@ -72,7 +74,7 @@ URL. Choose **No sign in** and use sample notes.
 | Bad vs. good tool | `examples/poor-tool-design.ts` and the comparison above. |
 | Deployment and working clients | Deployed. Test in both clients. |
 | Screenshots | Capture `claude.png` and `chatgpt.png` showing a tool choice. |
-| Live URL and reflection | Live URL above and reflection below. |
+| Live URL and reflection | Live URL above and reflection pending. |
 | Tag and submission | Create `step-02-done` and update the form after verification. |
 
 ## Tests
@@ -110,8 +112,14 @@ If a client overlooks a tool, I check the displayed names and
 descriptions first. “Save a new account note” and “List account note
 titles” give a client both a verb and a search term.
 
+## Build findings
+
+- **Finding:** A useful list response includes IDs that a later tool can act on.
+- **Problem and fix:** Bounded scans can produce an empty filtered page with more results after it. I kept the cursor and tested pagination with a one-note page.
+- **Open question:** I want to compare letting a model fetch a note with letting a person attach it as context.
+
 ## Reflection
 
-- What I learned: A useful list response includes IDs that a later tool can act on.
-- What was hard, and how I got past it: Bounded scans can produce an empty filtered page with more results after it. I kept the cursor and tested pagination with a one-note page.
-- What I will learn next on my own: I want to compare letting a model fetch a note with letting a person attach it as context.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

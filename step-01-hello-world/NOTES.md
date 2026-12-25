@@ -1,6 +1,8 @@
 # Step 01: Hello World — notes
 
-**Live MCP URL:** https://learn-mcp-step-01.stockroom-mb237.workers.dev/mcp
+Live server: https://learn-mcp-step-01.stockroom-mb237.workers.dev/mcp  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 **Remote check · 13 December 2026** — tools/list returned greet and get_time. The greeting for Lahore was “Hello, Lahore! Welcome to Stockroom.” Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending.
 
@@ -69,7 +71,7 @@ in both clients. Try “Greet Musa using my Stockroom connector.”
 | Deployment and endpoint | Local and remote MCP checks passed. |
 | Claude and ChatGPT | Connect and call the tools in both hosts. |
 | Client screenshots | Capture `claude.png` and `chatgpt.png` after the greeting call. |
-| Live URL and reflection | Live URL above and reflection below. |
+| Live URL and reflection | Live URL above and reflection pending. |
 | Tag and submission | Create `step-01-done` and update the submission form after verification. |
 
 ## Tests
@@ -96,8 +98,14 @@ Enter the same endpoint, select the authentication method for this step,
 review the prompt, and create the plugin. Use `@` in chat to select it.
 [ChatGPT custom MCP server instructions](https://developers.openai.com/api/docs/guides/custom-mcp-server)
 
+## Build findings
+
+- **Finding:** The handler can live for the life of the Worker while every MCP server belongs to one request.
+- **Problem and fix:** The typed Worker import needed the TypeScript extension option, and the first Workers test needed time to load the runtime. I fixed both and reran the suite.
+- **Open question:** I want to see which field descriptions help clients tell similar account-note tools apart.
+
 ## Reflection
 
-- What I learned: The handler can live for the life of the Worker while every MCP server belongs to one request.
-- What was hard, and how I got past it: The typed Worker import needed the TypeScript extension option, and the first Workers test needed time to load the runtime. I fixed both and reran the suite.
-- What I will learn next on my own: I want to see which field descriptions help clients tell similar account-note tools apart.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

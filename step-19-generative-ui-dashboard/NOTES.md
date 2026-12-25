@@ -1,6 +1,8 @@
 # Step 19 · Monthly sales dashboard
 
-**Live MCP URL** — Pending deployment. No host screenshots or live results claimed.
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 Ask for a single calendar month to combine KPIs, daily revenue and leading accounts. The signed-in tenant constrains one grouped query joining products sold to orders and customers. Amounts stay in minor units. Empty periods and a missing comparison have separate states. The table, single chart and order form remain available for narrower intents. A fixed form is better for exact quantities. A generated dashboard is useful when a manager asks a broad question. See INTENTS.md. local-sales.png and local-dash.png show only the sample gallery.
 
@@ -15,9 +17,8 @@ Run from this step with Node 24.22.1 and npm ci, then npm run typecheck and npm 
 See RELEASE.md for the isolated staging and production resources, release gates and rollback.
 Check for an anonymous 401 and discovery metadata, then complete OAuth, use two companies, repeat the checks in Claude and ChatGPT and record evidence before tagging.
 
-## Reflection prompts for the learner
+## Reflection
 
-- What did you learn about grouping sales by intent?
-- How did you verify the ranking only includes the connected company?
-- What would you investigate next about month-to-date comparisons?
-
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

@@ -1,7 +1,9 @@
 # Step 08: Search by meaning with pgvector: answers that cite or abstain — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
-**Defence video:** _to be recorded_ (this step ends a milestone)
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___  
+Defence video: pending
 
 ## What I built
 
@@ -121,7 +123,7 @@ npm run embed -- "<enterprise-organization-id>" demo-ridge     # against the ded
 | Passages and embeddings under forced RLS; one company's search never returns another's passage | `test/postgres/privileges.test.ts`, `matrix.test.ts` and `test/tenancy/search.pg.test.ts` |
 | Claude and ChatGPT with screenshots | Pending until deployed. |
 | Defence video | Pending. To be recorded after deploy. |
-| Reflection | Below. |
+| Reflection | Pending, in my own words. |
 
 ## Retrieval results
 
@@ -153,8 +155,14 @@ On Node 24.22.1, I ran typecheck and the full test suite. All 60 Worker and 118 
 - **Which tests prove it:** `test/tenancy/search.pg.test.ts` searches as each of three companies, including with another company's exact words, and checks every returned passage belongs to the caller; the same document ID written by two companies stays separate; the data matrix now probes the new tables and routes (reads, updates, deletes, inserts and no-company reads); and a fourth planted bug (a policy search with no `org_id`) passes the matrix but fails the query check, as the earlier ones do.
 - **Not covered:** the real bge-m3 vectors. Isolation does not depend on them, since it is in the database.
 
+## Build findings
+
+- **Finding:** A similarity search can only be as honest as its threshold. With a threshold of 0.1 the off-topic questions stopped abstaining, and the scores for the right answers and the wrong ones were close enough that I needed an eval, not a guess.
+- **Problem and fix:** Two database traps. The vector `<=>` operator failed with "permission denied" for the connector, because an earlier migration had withdrawn `EXECUTE` on new functions from everyone, so I granted the extension's functions to the connector and nothing else. And my first measure of the eval failed two questions, so I looked at the scores instead of lowering the bar, and found the threshold belongs to the model, so each embedder now carries its own.
+- **Open question:** How bge-m3's scores actually spread on real policies once I can run it, and whether a reranker would fix the near-misses that the word-overlap test embedder cannot show me.
+
 ## Reflection
 
-- What I learned: A similarity search can only be as honest as its threshold. With a threshold of 0.1 the off-topic questions stopped abstaining, and the scores for the right answers and the wrong ones were close enough that I needed an eval, not a guess.
-- What was hard, and how I got past it: Two database traps. The vector `<=>` operator failed with "permission denied" for the connector, because an earlier migration had withdrawn `EXECUTE` on new functions from everyone, so I granted the extension's functions to the connector and nothing else. And my first measure of the eval failed two questions, so I looked at the scores instead of lowering the bar, and found the threshold belongs to the model, so each embedder now carries its own.
-- What I will learn next on my own: How bge-m3's scores actually spread on real policies once I can run it, and whether a reranker would fix the near-misses that the word-overlap test embedder cannot show me.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

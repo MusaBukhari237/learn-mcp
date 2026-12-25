@@ -1,7 +1,8 @@
 # Step 11: Per-user state with Durable Objects — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
-**Defence video:** not needed for this step (the next milestone is step 15)
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 ## What I built
 
@@ -80,7 +81,7 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Per-user rate limit, exact under simultaneous calls | `user-state.test.ts` (30 simultaneous calls on the real object: exactly 20 allowed), `drafts.pg.test.ts` ("lets exactly 20 of 30 simultaneous calls through") |
 | Alarm clears idle drafts | `user-state.test.ts` runs the real alarm (`runDurableObjectAlarm`) |
 | Works in Claude / in ChatGPT, with screenshots | Pending until deployed. |
-| Reflection | Below. |
+| Reflection | Pending, in my own words. |
 
 ## Tests
 
@@ -97,8 +98,14 @@ On Node 24.22.1, I ran typecheck and the full test suite. All 81 Worker, 218 Pos
 
 Durable Objects are server-side, so every client that can call tools works the same. Some clients run "parallel" calls one after another, so the limit may refill while they run; the unit tests use truly simultaneous calls instead. I could not test in Claude or ChatGPT from here.
 
+## Build findings
+
+- **Finding:** a limit that must be exact needs one place that takes calls one at a time. A Durable Object gives that, and keeping its logic in a function with no `await` made the guarantee easy to see and to test.
+- **Problem and fix:** a retry after a lost reply. Saving the order and clearing the draft are two systems, so one can succeed without the other. Using the draft's ID as the order ID made the retry find the order that already exists instead of creating a second.
+- **Open question:** how the object behaves under heavy load in one hot company (many users, one object per user is fine, but a company-wide object would queue), and when to use the object's own SQL tables instead of the key-value API.
+
 ## Reflection
 
-- What I learned: a limit that must be exact needs one place that takes calls one at a time. A Durable Object gives that, and keeping its logic in a function with no `await` made the guarantee easy to see and to test.
-- What was hard, and how I got past it: a retry after a lost reply. Saving the order and clearing the draft are two systems, so one can succeed without the other. Using the draft's ID as the order ID made the retry find the order that already exists instead of creating a second.
-- What I will learn next on my own: how the object behaves under heavy load in one hot company (many users, one object per user is fine, but a company-wide object would queue), and when to use the object's own SQL tables instead of the key-value API.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

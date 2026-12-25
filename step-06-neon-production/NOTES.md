@@ -1,6 +1,8 @@
 # Step 06: Production data tools on Neon: Hyperdrive, writes and row-level security — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 ## What I built
 
@@ -87,7 +89,7 @@ Seed my company with `npm run db:seed -- "<organization-id>" demo-harbor` and a 
 | RLS forced on every business table, no BYPASSRLS | `test/postgres/privileges.test.ts` reads `rolbypassrls`, `relrowsecurity`, `relforcerowsecurity`, the policy text, truncate rights, SECURITY DEFINER functions and views. |
 | Data matrix and query check catch each planted bug | `test/postgres/matrix.test.ts` (see Tenant isolation). |
 | Claude and ChatGPT with screenshots | Pending until deployed. `claude.png` and `chatgpt.png` still to come. |
-| Reflection | Below. |
+| Reflection | Pending, in my own words. |
 
 ## Tests
 
@@ -111,8 +113,14 @@ Which check catches which bug (I planted each one and watched it fail):
 | The company set for the session instead of the transaction: the next request on the connection sees it | the data matrix (a request with no company after a warm-up request) |
 | A tool query with no `org_id` in its `WHERE` | **only** the query check. Row-level security still hides the other company's rows, so the matrix sees nothing wrong. The query check runs every route as the database owner, which skips row-level security, and finds the other company's values. The source check in `queries.test.ts` finds it too. |
 
+## Build findings
+
+- **Finding:** Row-level security is a second guard, not a replacement for the `WHERE org_id`. A tool query that forgets the filter looks correct under row-level security, so I need a check that does not rely on it.
+- **Problem and fix:** My first cross-company insert probe used `INSERT ... SELECT` from the other company's rows. Under row-level security that selects nothing, so the planted `WITH CHECK (true)` bug was not caught. I switched to literal rows. A second trap: PGlite rejects extra bind parameters, so the probe swallowed an error and reported a pass.
+- **Open question:** How Postgres decides which policy applies when there are several, and how a dedicated database per company changes migrations.
+
 ## Reflection
 
-- What I learned: Row-level security is a second guard, not a replacement for the `WHERE org_id`. A tool query that forgets the filter looks correct under row-level security, so I need a check that does not rely on it.
-- What was hard, and how I got past it: My first cross-company insert probe used `INSERT ... SELECT` from the other company's rows. Under row-level security that selects nothing, so the planted `WITH CHECK (true)` bug was not caught. I switched to literal rows. A second trap: PGlite rejects extra bind parameters, so the probe swallowed an error and reported a pass.
-- What I will learn next on my own: How Postgres decides which policy applies when there are several, and how a dedicated database per company changes migrations.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

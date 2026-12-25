@@ -1,6 +1,8 @@
 # Step 03: Resources and Prompts — notes
 
-**Live MCP URL:** https://learn-mcp-step-03.stockroom-mb237.workers.dev/mcp
+Live server: https://learn-mcp-step-03.stockroom-mb237.workers.dev/mcp  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 **Remote check · 13 December 2026** — Created, fetched and listed a synthetic note, discovered summarize_notes and read the matching note:// resource. Tested over Streamable HTTP. Claude and ChatGPT screenshots are pending. This is a public, shared teaching namespace. Use synthetic data only.
 
@@ -85,7 +87,7 @@ Select **No sign in** in the clients.
 | Notification | Worker test and local HTTP stream verified on create and delete. |
 | Live URL and client checks | Deployed. Connect both clients. Check resource and prompt controls. |
 | Screenshots | Capture `claude.png` and `chatgpt.png`. Use the fallbacks below where needed. |
-| Notes and reflection | Live URL above and reflection below. |
+| Notes and reflection | Live URL above and reflection pending. |
 | Tag and form submission | Create `step-03-done` and update the form after verification. |
 
 ## Tests
@@ -125,8 +127,14 @@ and loaded by the model when the task matches it in clients that support
 Skills over MCP. I would keep the resource and tool interfaces here and
 use a skill for a longer, reusable analysis procedure.
 
+## Build findings
+
+- **Finding:** Resources can reuse a tool's storage while giving a person control over which data to attach.
+- **Problem and fix:** The listen body needs a notifications filter. I checked the SDK router, tested the stream in a single test I/O context, then verified both events over actual HTTP.
+- **Open question:** I want to trace how an OAuth connection picks its company and how the next call sees a role change.
+
 ## Reflection
 
-- What I learned: Resources can reuse a tool's storage while giving a person control over which data to attach.
-- What was hard, and how I got past it: The listen body needs a notifications filter. I checked the SDK router, tested the stream in a single test I/O context, then verified both events over actual HTTP.
-- What I will learn next on my own: I want to trace how an OAuth connection picks its company and how the next call sees a role change.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

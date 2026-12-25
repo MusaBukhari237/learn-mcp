@@ -1,8 +1,9 @@
 # Step 04: Adding Authentication — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
-
-**Defence video:** _to be recorded_
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___  
+Defence video: pending
 
 ## What I built
 
@@ -117,7 +118,7 @@ The authorization-server metadata is at `/.well-known/oauth-authorization-server
 | Per-user KV and admin tool | `src/notes-store.ts` and `src/tenant.ts`; tests cover cross-user/company tools and resources, demotion and removal. |
 | Deploy, working Claude and working ChatGPT | Provision and test both live clients after deployment. |
 | Defence video and screenshots | Record the defence and capture `claude.png` and `chatgpt.png` showing sign-in and use of personal notes. |
-| Live URL and reflection | URL placeholder above and reflection below. |
+| Live URL and reflection | URL placeholder above and reflection pending. |
 | Tag and submission | Create `step-04-done` and update the form after verification. |
 
 ## Tests
@@ -167,8 +168,14 @@ Optional enterprise SSO is pending an identity provider.
 - [Cloudflare secret commands](https://developers.cloudflare.com/cf/wrangler/reference/#secrets)
 - [ChatGPT plugin OAuth](https://developers.openai.com/plugins/build/auth)
 
+## Build findings
+
+- **Finding:** A signed access token can fix the company for a grant while D1 still decides whether the user belongs to that company today.
+- **Problem and fix:** A company's choice needs to survive login, selection and consent. I bound it to the PKCE challenge and tested two overlapping sign-ins in the same browser session.
+- **Open question:** I want to trace this same verified company scope through a Postgres transaction.
+
 ## Reflection
 
-- What I learned: A signed access token can fix the company for a grant while D1 still decides whether the user belongs to that company today.
-- What was hard, and how I got past it: A company's choice needs to survive login, selection and consent. I bound it to the PKCE challenge and tested two overlapping sign-ins in the same browser session.
-- What I will learn next on my own: I want to trace this same verified company scope through a Postgres transaction.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

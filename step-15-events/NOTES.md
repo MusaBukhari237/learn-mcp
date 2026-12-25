@@ -1,7 +1,9 @@
 # Step 15: Events — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
-**Defence video:** _to be recorded_
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___  
+Defence video: pending
 
 ## What I built
 
@@ -99,7 +101,7 @@ The outbox has no clean-up job: the connector role cannot delete from it. I woul
 | Authority at run time | "drops a subscriber who left the company …", "checks the callback again at delivery time …" |
 | Example flow with tasks and widgets | `examples/event-flow.md`; the hints in `list_recent_events` text |
 | Deployed `/mcp`, Claude and ChatGPT screenshots, defence, tag, form | Pending. The live URL goes above after deploy. |
-| Reflection | Below |
+| Reflection | Pending, in my own words. |
 
 ## Tests
 
@@ -115,8 +117,14 @@ I could not test any client: the server is not deployed. From the [extension sup
 
 Not built: push (`events/stream`), `notifications/events/list_changed` (the list of event types does not change at run time), webhook replay from a cursor (a subscribe that supplies a cursor gets `truncated: true`, and a client catches up by polling), and the `.well-known/mcp-webhook-receiver.json` document check (I use the challenge handshake).
 
+## Build findings
+
+- **Finding:** an event that cannot be lost has to be written where the change is written. The queue only carries it.
+- **Problem and fix:** a cursor on a sequence number alone can skip an event whose transaction commits late. I tied the cursor to the transaction number and let a poll see only finished transactions. My first delivery tests also failed because the order tool's write limit (20 a minute) counted every order I saved, so I gave the tests their own clock.
+- **Open question:** how push streams could work on Workers, and whether a Durable Object alarm is a better sweeper than a cron.
+
 ## Reflection
 
-- What I learned: an event that cannot be lost has to be written where the change is written. The queue only carries it.
-- What was hard, and how I got past it: a cursor on a sequence number alone can skip an event whose transaction commits late. I tied the cursor to the transaction number and let a poll see only finished transactions. My first delivery tests also failed because the order tool's write limit (20 a minute) counted every order I saved, so I gave the tests their own clock.
-- What I will learn next on my own: how push streams could work on Workers, and whether a Durable Object alarm is a better sweeper than a cron.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

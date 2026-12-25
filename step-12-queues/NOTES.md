@@ -1,6 +1,8 @@
 # Step 12: Background Work with Queues — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 ## What I built
 
@@ -77,7 +79,7 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Failed rows and retry safety | `test/tenancy/imports.pg.test.ts` and `examples/order-import.csv`. |
 | Tenant isolation and run-time authority | Import tests cover a foreign envelope, a foreign owner, unavailable cross-company references, and removal and demotion during a batch. The privilege and data matrix suites include both import tables. |
 | Deployed `/mcp`, Claude and ChatGPT screenshots, push, tag and form | Pending. The live URL goes above after deploy. |
-| Reflection | Below. |
+| Reflection | Pending, in my own words. |
 
 ## Tests
 
@@ -91,8 +93,14 @@ OAuth binds the company to the token. The import ID is matched against the compa
 
 The import uses standard MCP tools. After deploy I will ask both clients to generate and keep an idempotency key before pasting `examples/order-import.csv` into `bulk_import_orders`, then to check the returned ID with `get_import_status` until finished. The expected status is one saved row and three failures. I will capture the import and status in `claude.png` and `chatgpt.png`. The inherited company playbook still has its tool fallback where Skills over MCP is unavailable.
 
+## Build findings
+
+- **Finding:** a successful order and its import-row receipt should be committed together.
+- **Problem and fix:** a send failure does not tell me whether Cloudflare got the message. I made a retry reuse the exact stored import and envelope.
+- **Open question:** how to give a client a scoped upload target for large files.
+
 ## Reflection
 
-- What I learned: a successful order and its import-row receipt should be committed together.
-- What was hard, and how I got past it: a send failure does not tell me whether Cloudflare got the message. I made a retry reuse the exact stored import and envelope.
-- What I will learn next on my own: how to give a client a scoped upload target for large files.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

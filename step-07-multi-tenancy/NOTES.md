@@ -1,6 +1,8 @@
 # Step 07: Multi-tenant MCP servers and databases — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 The decision record, with the isolation-model comparison and the list of every attempt the tests make, is in [TENANCY.md](TENANCY.md).
 
@@ -105,7 +107,7 @@ no verification or invitation mail. The invitee then opens the admin's link.
 | TENANCY.md | [TENANCY.md](TENANCY.md): comparison, decision, attempts and results. |
 | Cross-tenant suite for a shared-tier and a dedicated-tier company, no tool takes a company or user ID | `test/tenancy/cross-tenant.pg.test.ts` (three companies, both tiers), `data-matrix.pg.test.ts`, `company-tools.test.ts`. |
 | Claude and ChatGPT with screenshots | Pending until deployed: `claude.png` and `chatgpt.png`. |
-| Reflection | Below. |
+| Reflection | Pending, in my own words. |
 
 ## Tests
 
@@ -118,8 +120,14 @@ On Node 24.22.1, I ran typecheck and the full test suite. All 57 Worker and 83 P
 - **Which tests prove it:** `cross-tenant.pg.test.ts` runs three companies against each other through every tool, with guessed IDs, cross-company orders, settings and cache keys, and extra input keys. `data-matrix.pg.test.ts` and the step 06 matrix cover raw tables, a missing `WHERE` and a request with no company. `company-tools.test.ts` covers switching to a company you do not belong to, removal, and the invitation flow.
 - **Not covered:** MCP resources and prompts. This server has none since step 03.
 
+## Build findings
+
+- **Finding:** A dedicated database is not a reason to drop the tenant checks. I kept the same queries and policies in both, and the misrouting test showed why: a wrong binding then returns nothing instead of someone else's rows.
+- **Problem and fix:** My first CHECK on the `tenants` table let `enterprise` with a NULL binding through, because a NULL makes a CHECK pass. A test that tried to insert it caught that, and I added `IS NOT NULL`. Two more snags in the tests: the step 06 matrix crashed when a company had no rows in the dedicated database, because it looked up sample IDs that were not there, and running ten PGlite files at once timed out one migration test, so I capped the workers and raised the timeouts. I also gave the second shared company its own IDs, because copying the first one would make a leak between them invisible.
+- **Open question:** How to move an existing company from the shared database to a dedicated one without downtime, and how Better Auth's SSO plugin attaches a provider to one organization.
+
 ## Reflection
 
-- What I learned: A dedicated database is not a reason to drop the tenant checks. I kept the same queries and policies in both, and the misrouting test showed why: a wrong binding then returns nothing instead of someone else's rows.
-- What was hard, and how I got past it: My first CHECK on the `tenants` table let `enterprise` with a NULL binding through, because a NULL makes a CHECK pass. A test that tried to insert it caught that, and I added `IS NOT NULL`. Two more snags in the tests: the step 06 matrix crashed when a company had no rows in the dedicated database, because it looked up sample IDs that were not there, and running ten PGlite files at once timed out one migration test, so I capped the workers and raised the timeouts. I also gave the second shared company its own IDs, because copying the first one would make a leak between them invisible.
-- What I will learn next on my own: How to move an existing company from the shared database to a dedicated one without downtime, and how Better Auth's SSO plugin attaches a provider to one organization.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

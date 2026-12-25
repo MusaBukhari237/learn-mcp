@@ -1,7 +1,8 @@
 # Step 09: Generative UI with MCP Apps — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
-**Defence video:** not needed at this step (the next milestone is step 10)
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 ## What I built
 
@@ -97,7 +98,7 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Works in ChatGPT | Pending until deployed (`chatgpt.png`). |
 | Screenshots in the folder | Pending. `widgets/shots/` holds the gallery in a browser, which is not the same thing. |
 | NOTES.md starts with the live URL | Placeholder above, to fill after deploy. |
-| Reflection | Below. |
+| Reflection | Pending, in my own words. |
 
 ## Tests
 
@@ -115,8 +116,14 @@ The widget tests cover: formatting (USD, JPY, KWD, locale, UTC days, one formatt
 
 MCP Apps (`io.modelcontextprotocol/ui`, standard APIs only) is the target in Claude and in ChatGPT as a custom MCP server. I could not test in either from here. A client that does not render MCP Apps ignores `_meta.ui` and shows the text result.
 
+## Build findings
+
+- **Finding:** a screen has to tell the truth about the data behind it. Showing "12 orders" for a page of 37, or "Order placed" before the server answers, is the kind of bug that only a test of the exact header and the exact receipt finds.
+- **Problem and fix:** the first run of my count query was flagged by the "every query has an `org_id`" scan, because the filter lived in a shared fragment; I wrote the company condition into each query so it is visible. Another fix: the routing test expected one connection per call, and the currency lookup now opens a second, so I changed it to check that every connection goes to the right database.
+- **Open question:** how Claude and ChatGPT actually size and cache the frame, and whether the 130 KB pages are worth shrinking.
+
 ## Reflection
 
-- What I learned: a screen has to tell the truth about the data behind it. Showing "12 orders" for a page of 37, or "Order placed" before the server answers, is the kind of bug that only a test of the exact header and the exact receipt finds.
-- What was hard, and how I got past it: the first run of my count query was flagged by the "every query has an `org_id`" scan, because the filter lived in a shared fragment; I wrote the company condition into each query so it is visible. Another fix: the routing test expected one connection per call, and the currency lookup now opens a second, so I changed it to check that every connection goes to the right database.
-- What I will learn next on my own: how Claude and ChatGPT actually size and cache the frame, and whether the 130 KB pages are worth shrinking.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

@@ -1,6 +1,8 @@
 # Step 14: Long-Running Work with Tasks — notes
 
-**Live MCP URL:** _not deployed yet — see Deploy below_
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___
 
 ## What I built
 
@@ -74,7 +76,7 @@ After signing in I seed a company as in step 13 (`npm run db:seed -- "<org-id>" 
 | Tenant isolation: a foreign task ID is refused by `tasks/get` and cancel | "answers a foreign task ID exactly as it answers an unknown one, for every method" (also `tasks/update`) |
 | Authority at run time: removal while `input_required` cancels the task | "cancels a task that waits for input when its starter has left" and "stops the Workflow itself between waits …" |
 | Deployed `/mcp`, Claude and ChatGPT screenshots, tag, form | Pending. The live URL goes above after deploy. |
-| Reflection | Below |
+| Reflection | Pending, in my own words. |
 
 ## Tests
 
@@ -90,8 +92,14 @@ I could not test any client: the server is not deployed. From the [extension sup
 
 Not built: `notifications/tasks` (a client opts in through `subscriptions/listen` with task IDs; polling is the default), and `tasks/list` and `tasks/result`, which are not part of the 2026-07-28 extension (the result is inside `tasks/get`). The advertised `ttlMs` is seven days; the rows are not deleted.
 
+## Build findings
+
+- **Finding:** a task does not need a store of its own when the job already has a durable row and a Workflow. The status is a read, and the ID is the key.
+- **Problem and fix:** the SDK would not return a task from a tool call, and I found that by reading its result checks, not its docs, so I put a small gateway in front of it. Then my first tests failed because the step 11 write limit (20 a minute) counted every task I started, so I moved the test clock on.
+- **Open question:** how a client resumes a task after a restart, and how `subscriptions/listen` could push status instead of polling.
+
 ## Reflection
 
-- What I learned: a task does not need a store of its own when the job already has a durable row and a Workflow. The status is a read, and the ID is the key.
-- What was hard, and how I got past it: the SDK would not return a task from a tool call, and I found that by reading its result checks, not its docs, so I put a small gateway in front of it. Then my first tests failed because the step 11 write limit (20 a minute) counted every task I started, so I moved the test clock on.
-- What I will learn next on my own: how a client resumes a task after a restart, and how `subscriptions/listen` could push status instead of polling.
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:

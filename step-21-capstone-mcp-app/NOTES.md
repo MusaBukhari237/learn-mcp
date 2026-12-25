@@ -1,8 +1,10 @@
 # Step 21 · Stockroom Inventory
 
-**Live MCP URL** — Pending deployment. No host screenshots or live results claimed.
-
-**Defence video** — Pending recording.
+Live server: pending deployment  
+Route: FDE Hackathon  
+Hours: in class ___ · at home ___ · total ___  
+Defence video: pending  
+Demo video: pending
 
 A buyer can ask what is low, check incoming stock, draft replenishment for one supplier, request approval and record a full delivery. A manager sees what was approved. No tool contacts a supplier. Only inventory, membership and audit operations are registered.
 
@@ -41,7 +43,7 @@ For an independent retailer with digital stock counts, the first service would b
 
 ## Local verification
 
-Typecheck, architecture and local Cloudflare staging build passed. 14 Workers tests, 20 Postgres/contract checks and 4 React tests passed locally. The 30 cases in evals/cases.json are specific to inventory. The authenticated tools/list test checks the expected tools, argument names and widget URIs for all 30 cases. It does not grade model choices. For an offline rehearsal open `widgets/dist/gallery.html` after a widget build. Choose Prepare reorder → Request approval → Simulate approval → Simulate receipt. Reset starts over. This simulation only changes sample data in the browser and is excluded from the deployed app.
+Typecheck, architecture and local Cloudflare staging build passed. 14 Workers tests, 22 Postgres/contract checks and 4 React tests passed locally. The 30 cases in evals/cases.json are specific to inventory. The authenticated tools/list test checks the expected tools, argument names and widget URIs for all 30 cases. It does not grade model choices. For an offline rehearsal open `widgets/dist/gallery.html` after a widget build. Choose Prepare reorder → Request approval → Simulate approval → Simulate receipt. Reset starts over. This simulation only changes sample data in the browser and is excluded from the deployed app.
 
 Run from this step with Node 24.22.1 and npm ci, then npm run typecheck and npm test. The test script builds widgets first. The Postgres tests use PGlite with the restricted connector role. Run npm run check:secrets before committing. Run npm run architecture and follow evals/RUNBOOK.md. No paid model run or manual host pass has been recorded.
 
@@ -54,9 +56,12 @@ Applied the migrations to a new Neon project on its own step-21 branch. All seve
 See RELEASE.md for the isolated staging and production resources, release gates and rollback.
 Check for an anonymous 401 and discovery metadata, then complete OAuth, use two companies, repeat the checks in Claude and ChatGPT and record evidence before tagging.
 
-## Reflection prompts for the learner
+## Verification evidence
 
-- What did you learn about a stock movement ledger?
-- How did you verify a receipt cannot be posted twice?
-- What would you investigate next about partial deliveries?
+See [VERIFICATION.md](VERIFICATION.md) and the cases in [verification/oracle.md](verification/oracle.md). The browser and oracle runs wait for deployment.
 
+## Reflection
+
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:
