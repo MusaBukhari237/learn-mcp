@@ -5,7 +5,9 @@ export const draft=z.strictObject({lines:z.array(line).min(1).max(20).refine(lin
 export const product=z.object({sku,name:z.string(),supplier:sku,cost:z.int(),onHand:z.int(),incoming:z.int(),reorder:z.int(),target:z.int()});
 export const supplier=z.object({code:sku,name:z.string(),terms:z.string()});
 export const order=z.object({poId:z.uuid(),supplier:sku,status:z.enum(["pending","approved","received","cancelled"]),note:z.string(),lines:z.array(line.extend({price:z.int()}))});
-export const screen=z.object({view:z.enum(["stock","overview","reorder","purchase"]),currency:z.string().regex(/^[A-Z]{3}$/),products:z.array(product),orders:z.array(order),draft:draft.nullable()});
+export const screen=z.object({view:z.enum(["stock","overview","reorder","purchase"]),currency:z.string().regex(/^[A-Z]{3}$/),products:z.array(product),orders:z.array(order),draft:draft.nullable(),
+ /** Totals of the products shown, so the model quotes them instead of adding up rows. Value is in minor units at cost. */
+ summary:z.object({low:z.int(),units:z.int(),incoming:z.int(),value:z.int()}).optional()});
 export type Screen=z.infer<typeof screen>;
 export type Draft=z.infer<typeof draft>;
 export const needsOrder=(p:Screen["products"][number])=>p.onHand+p.incoming<p.reorder;

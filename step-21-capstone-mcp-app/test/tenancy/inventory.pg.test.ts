@@ -9,6 +9,8 @@ import {reserve,consume} from "../../src/user-state-core";
 import {buildServer} from "../../src/server";
 import type {CompanySql} from "../../src/db";
 import {z} from "zod";
+import {readFileSync} from "node:fs";
+import {compare,parseOracle,readPath} from "../../scripts/verify-oracle";
 let db:Awaited<ReturnType<typeof createLocalDatabase>>;
 const ctx=(orgId:string):TenantContext=>({orgId,userId:"manager",tier:"shared",role:"admin",databaseBinding:null,requestId:crypto.randomUUID()});
 const a=ctx("alpha"),b=ctx("beta");
@@ -35,6 +37,24 @@ it("only recommends products below trigger, including pending supply",async()=>{
  const p=await catalog(alpha);
  expect(summarize(p)).toMatchObject({low:2,incoming:0,units:36});
  expect(p.filter(needsOrder).map(x=>x.sku)).toEqual(["RICE","TEA"]);
+});
+// The oracle's answers belong to a person. This only proves each case reaches a real figure on fresh data and that a wrong answer is caught.
+it("reads every oracle case and catches a planted wrong answer",async()=>{
+ const cases=parseOracle(readFileSync("verification/oracle.md","utf8"));
+ expect(cases.length).toBeGreaterThanOrEqual(10);
+ for(const item of cases){
+  const result=await call(item.as==="A"?a:b,item.tool,item.args);
+  const actual=readPath(result,item.read);
+  expect(["nothing at this path","tool error"],item.id).not.toContain(actual);
+  expect(compare({...item,answer:actual,how:"planted"},result).status).toBe("match");
+  expect(compare({...item,answer:actual+"1",how:"planted"},result).status).toBe("MISMATCH");
+  expect(compare({...item,answer:"",how:""},result).status).toBe("not worked out");
+ }
+});
+it("sends the stock totals with the rows, for the rows shown",async()=>{
+ const totals=async(who:TenantContext,args={})=>(await call(who,"list_stock",args)).structuredContent as {summary:unknown};
+ expect((await totals(a)).summary).toEqual(summarize(await catalog(alpha)));
+ expect((await totals(a,{sku:"TEA"})).summary).toEqual({low:1,units:4,incoming:0,value:272000});
 });
 it("rejects a mixed supplier or an unknown SKU before writing",async()=>{
  for(const sku of ["OIL","UNKNOWN"])await expect(create(alpha,a,async()=>a,id,{...d,lines:[...d.lines,{sku,quantity:1}]})).rejects.toThrow();

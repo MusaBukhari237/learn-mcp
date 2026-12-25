@@ -1,0 +1,9 @@
+user_company,sku,name,supplier,cost,reorder_at,target,supplier_name,opening_units
+A,OIL,Sunflower oil · 1 L,EAST,56000,6,30,Hillside Supply,16
+A,RICE,Basmati rice · 5 kg,NORTH,175000,8,24,Hillside Traders,6
+A,SALT,Sea salt · 800 g,EAST,11500,10,40,Hillside Supply,10
+A,TEA,Breakfast tea · 250 g,NORTH,68000,12,36,Hillside Traders,4
+B,OIL,Sunflower oil · 1 L,EAST,56000,6,30,Meadow Supply,16
+B,RICE,Basmati rice · 5 kg,NORTH,175000,8,24,Meadow Traders,6
+B,SALT,Sea salt · 800 g,EAST,11500,10,40,Meadow Supply,10
+B,TEA,Breakfast tea · 250 g,NORTH,68000,12,36,Meadow Traders,4

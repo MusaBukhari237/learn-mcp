@@ -48,6 +48,7 @@ export function buildServer({ctx,current,withCompany:db,state,confirmationSecret
  const output=async(view:Screen["view"],data:Partial<Screen>)=>{
   const result=screen.parse({view,currency:await currency(),products:[],orders:[],draft:null,...data});
   const s=summarize(result.products);
+  if(view!=="purchase")result.summary=s;
   const title=view==="purchase"?result.orders.length+" purchase orders. "+result.orders.map(o=>o.poId+" "+o.status).join(", "):s.units+" units · "+s.low+" SKUs need an order · "+s.incoming+" due";
   return widgetResult(result,title,JSON.stringify(result),stored);
  };

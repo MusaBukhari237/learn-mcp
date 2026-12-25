@@ -18,6 +18,8 @@ Run `node verify-public.mjs` from the fork root to repeat the read-only checks a
 
 **Neon.** Steps 05–12 and 13–20 each have eight branches in separate free projects. The 05 branch has its read-only connector. Step 06 adds forced row security. From 07, the Worker targets are separate databases called `stockroom_shared` and `stockroom_dedicated_1` on each branch. The checks ran as each step’s restricted role, with login disabled. From 06 an unset tenant saw zero orders. From 07 each database returned 24 orders for its own sample company and zero for the other. Step 21 uses a fresh project and seven RLS-protected tables. [Neon inventory results](step-21-capstone-mcp-app/NOTES.md).
 
+**Verification.** Steps [17](step-17-testing-and-observability/VERIFICATION.md), [18](step-18-deploy-and-test/VERIFICATION.md) and [21](step-21-capstone-mcp-app/VERIFICATION.md) each have a four-level evidence file that says what has run and what has not.
+
 **Still to verify.** Connecting the authenticated Workers to these databases, live OAuth, host screenshots, model evaluations, Stripe sandbox checkout, client acceptance and personal defences are separate milestones. Published code and automated tests alone do not establish a completed step.
 
 ## Try the inventory demo offline
@@ -47,3 +49,10 @@ Open `widgets/dist/gallery.html`. Choose **Prepare reorder** and review 32 TEA a
 | Which checks ran independently? | [17](https://github.com/MusaBukhari237/learn-mcp/actions/runs/49097424908), [18](https://github.com/MusaBukhari237/learn-mcp/actions/runs/49075427733), [19](https://github.com/MusaBukhari237/learn-mcp/actions/runs/49075427658), [20](https://github.com/MusaBukhari237/learn-mcp/actions/runs/49097424993), [21](https://github.com/MusaBukhari237/learn-mcp/actions/runs/49097729795) |
 
 For deployment use step-specific environment variables instead of editing tracked binding IDs. In Steps 02–17 the prefix is `STOCKROOM_STEP_NN_` with the two-digit step number. From 18 use `STOCKROOM_STAGING_` or `STOCKROOM_PRODUCTION_` within that step’s environment. Supply the applicable `SUBDOMAIN`, `KV_ID`, `D1_ID`, `SHARED_ID` and `DEDICATED_ID` values from that step’s own resources. Keep actual credentials in the Worker secret store. The only early direct database URL secret belongs to Step 05.
+
+## Notes for anyone running the work-checker
+
+Two of its exceptions appear in most steps from 04 on. Both were read by hand.
+
+- **"A migration grants BYPASSRLS".** No role gets it. The connector is created with `NOBYPASSRLS`. The text match comes from `rolbypassrls` in [`db/connector.sql`](step-07-multi-tenancy/db/connector.sql), where the script stops if the connector role ever holds that right.
+- **"A schema has an ID field that may let the caller choose the company or user".** The fields are in `src/tenant.ts`, which checks the verified token and the job envelope, and in `src/audit.ts`, which describes an output row. No tool takes them as input, and the cross-tenant tests send them to confirm they are refused.

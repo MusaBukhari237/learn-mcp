@@ -26,6 +26,7 @@
     "compare:product-search": "node --env-file-if-exists=.env scripts/compare-product-search.ts",
     "check:secrets": "node scripts/check-secrets.ts",
     "auth:verify-email": "node scripts/verify-email.ts",
+    "verify:oracle": "node --env-file-if-exists=.dev.vars scripts/verify-oracle.ts",
     "architecture": "node scripts/architecture.mjs",
     "evals": "node --env-file-if-exists=.dev.vars scripts/evals.mjs",
     "deploy:staging": "npm run build:widgets && cf build --mode staging && cf deploy --prebuilt --mode staging",
