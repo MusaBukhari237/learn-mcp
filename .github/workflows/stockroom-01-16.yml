@@ -1,0 +1,51 @@
+name: Stockroom 01 to 16
+# Steps 17 to 21 have their own workflows. This one keeps the earlier steps passing on a clean machine.
+on:
+  push:
+    paths:
+      - step-0[1-9]-*/**
+      - step-1[0-6]-*/**
+      - .github/workflows/stockroom-01-16.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stockroom-01-16-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        step:
+          - step-01-hello-world
+          - step-02-tool-design
+          - step-03-resources-and-prompts
+          - step-04-auth
+          - step-05-relational-databases
+          - step-06-neon-production
+          - step-07-multi-tenancy
+          - step-08-semantic-search-pgvector
+          - step-09-generative-ui-mcp-apps
+          - step-10-skills-over-mcp
+          - step-11-durable-objects
+          - step-12-queues
+          - step-13-cloudflare-workflows
+          - step-14-tasks
+          - step-15-events
+          - step-16-security-hardening
+    defaults:
+      run:
+        working-directory: ${{ matrix.step }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: ${{ matrix.step }}/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
