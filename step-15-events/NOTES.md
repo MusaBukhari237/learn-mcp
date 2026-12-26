@@ -1,6 +1,6 @@
 # Step 15: Events — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-15.stockroom-mb237.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___  
 Defence video: pending
@@ -100,12 +100,22 @@ The outbox has no clean-up job: the connector role cannot delete from it. I woul
 | A duplicate delivery is ignored | "signs a delivery … with an ID that is the same on every retry"; a second publish sends nothing |
 | Authority at run time | "drops a subscriber who left the company …", "checks the callback again at delivery time …" |
 | Example flow with tasks and widgets | `examples/event-flow.md`; the hints in `list_recent_events` text |
-| Deployed `/mcp`, Claude and ChatGPT screenshots, defence, tag, form | Pending. The live URL goes above after deploy. |
+| Deployed `/mcp`, Claude and ChatGPT screenshots, defence, tag, form | Deployed and pushed, see Live check. The rest is pending. |
 | Reflection | Pending, in my own words. |
 
 ## Tests
 
 From a clean `npm ci` on Node 24.22.1, `npm run typecheck` has no errors and `npm test` passed: **82 Workers-runtime, 304 Postgres and 113 widget tests (499 in all)**, with `VITEST_MAX_WORKERS=1` on this machine. The new ones are 47 Postgres tests for events, 1 privilege test, and 10 Worker tests (the gateway at the door, the queue consumer, the schedule, and the company Durable Object, including eviction and exact limits under 8 simultaneous calls).
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 29 tools listed. 38 of 38 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 19 of 19 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order; draft saved; draft is still there on the next call; draft became an order; import queued; queue finished: 2 saved, 1 refused; report started; Workflow waits for approval; Harbor cannot read the report; approved; report published; tool call became a task; task can be followed; Harbor cannot follow it; event types listed; the new orders were announced.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 
@@ -113,7 +123,7 @@ The company comes only from the verified token. The outbox is under forced row-l
 
 ## Client support
 
-I could not test any client: the server is not deployed. From the [extension support matrix](https://modelcontextprotocol.io/extensions/client-matrix) as I fetched it on 13 December 2026: **Events is listed for ChatGPT as webhook only, and for no Claude client.** So after deploy I expect ChatGPT to be able to use the webhook mode, if it can reach a receiver, and Claude to use `list_recent_events`. I will test both and record it here with `claude.png` and `chatgpt.png`. The matrix says the Events extension is Beta and most client implementations track the draft, so I kept the fallback tool as the path that works today.
+The server is live, but no client has been tested yet. From the [extension support matrix](https://modelcontextprotocol.io/extensions/client-matrix) as I fetched it on 13 December 2026: **Events is listed for ChatGPT as webhook only, and for no Claude client.** So I expect ChatGPT to be able to use the webhook mode, if it can reach a receiver, and Claude to use `list_recent_events`. I will test both and record it here with `claude.png` and `chatgpt.png`. The matrix says the Events extension is Beta and most client implementations track the draft, so I kept the fallback tool as the path that works today.
 
 Not built: push (`events/stream`), `notifications/events/list_changed` (the list of event types does not change at run time), webhook replay from a cursor (a subscribe that supplies a cursor gets `truncated: true`, and a client catches up by polling), and the `.well-known/mcp-webhook-receiver.json` document check (I use the challenge handshake).
 

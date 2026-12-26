@@ -1,6 +1,6 @@
 # Step 08: Search by meaning with pgvector: answers that cite or abstain — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-08.stockroom-mb237.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___  
 Defence video: pending
@@ -118,11 +118,11 @@ npm run embed -- "<enterprise-organization-id>" demo-ridge     # against the ded
 | Item | Evidence |
 | --- | --- |
 | Code in this folder, no secrets | `.dev.vars.example` and `.env.example` hold placeholders. The Workers AI token goes in an ignored `.env`. |
-| Deployed, `/mcp` works | Pending. Commands in Deploy. |
+| Deployed, `/mcp` works | Yes. See Live check. |
 | Retrieval gate, top-three results, abstentions and threshold | `test/postgres/retrieval.test.ts` runs in `npm test`. To activate the Actions template, I would copy `ci/retrieval.yml` to `.github/workflows/step-08-retrieval.yml` at the fork root and verify the first GitHub run. The results below are local. |
 | Passages and embeddings under forced RLS; one company's search never returns another's passage | `test/postgres/privileges.test.ts`, `matrix.test.ts` and `test/tenancy/search.pg.test.ts` |
-| Claude and ChatGPT with screenshots | Pending until deployed. |
-| Defence video | Pending. To be recorded after deploy. |
+| Claude and ChatGPT with screenshots | Pending: `claude.png` and `chatgpt.png` from signed-in accounts. |
+| Defence video | Not recorded yet. |
 | Reflection | Pending, in my own words. |
 
 ## Retrieval results
@@ -147,6 +147,16 @@ allowance. Postgres storage and embedding search questions are separate.
 ## Tests
 
 On Node 24.22.1, I ran typecheck and the full test suite. All 60 Worker and 118 Postgres tests (178 total) passed. The local production build also passed.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 15 tools listed. 30 of 30 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 4 of 4 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 

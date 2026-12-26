@@ -1,6 +1,6 @@
 # Step 13: Durable Jobs with Cloudflare Workflows — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-13.stockroom-mb237-b.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___
 
@@ -79,12 +79,22 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Read pages, calculate, save and publish | `src/report-workflow.ts`, `src/report-run.ts`, `src/report-data.ts`, and the 425-order test in `test/tenancy/reports.pg.test.ts`. |
 | Run retries and approval wait | Workflow runtime test and Postgres tests for a committed-scan replay and wait timeout. |
 | Tenant isolation and authority | Report tests cover foreign IDs, unrelated members, a forged event and wrong envelope, starter removal during a scan, and starter or approver removal and approver demotion between approval and publish. The privilege and data matrix suites include both report tables. |
-| Deployed `/mcp`, Claude and ChatGPT screenshots, push, tag and form | Pending. The live URL goes above after deploy. |
+| Deployed `/mcp`, Claude and ChatGPT screenshots, push, tag and form | Deployed and pushed, see Live check. The rest is pending. |
 | Reflection | Pending, in my own words. |
 
 ## Tests
 
 On Node 24.22.1, I ran typecheck and the full test suite. All 84 Worker, 235 Postgres and 92 widget tests (411 total) passed. The report tests include fault injection on the local Workflow binding and Postgres scenarios for paging, retries, scope and approval.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 27 tools listed. 36 of 36 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 14 of 14 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order; draft saved; draft is still there on the next call; draft became an order; import queued; queue finished: 2 saved, 1 refused; report started; Workflow waits for approval; Harbor cannot read the report; approved; report published.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 
@@ -92,7 +102,7 @@ The initial request's verified `orgId`, `userId` and `requestId` travel with the
 
 ## Client support
 
-All three actions are standard MCP tools. After deploy I will ask Claude and ChatGPT to start the 2026 sales report, note its run ID, and check until it is awaiting approval. I will sign in as a company owner or admin, explicitly confirm approval, and check that the status becomes published with totals. I will capture both clients' runs in `claude.png` and `chatgpt.png`.
+All three actions are standard MCP tools. I will ask Claude and ChatGPT to start the 2026 sales report, note its run ID, and check until it is awaiting approval. I will sign in as a company owner or admin, explicitly confirm approval, and check that the status becomes published with totals. I will capture both clients' runs in `claude.png` and `chatgpt.png`.
 
 ## Build findings
 

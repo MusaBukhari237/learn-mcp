@@ -1,6 +1,6 @@
 # Step 14: Long-Running Work with Tasks — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-14.stockroom-mb237-b.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___
 
@@ -75,12 +75,22 @@ After signing in I seed a company as in step 13 (`npm run db:seed -- "<org-id>" 
 | TaskStatus widget | `widgets/src/tasks.tsx`, `widgets/test/task.test.tsx`, a11y and bundle tests |
 | Tenant isolation: a foreign task ID is refused by `tasks/get` and cancel | "answers a foreign task ID exactly as it answers an unknown one, for every method" (also `tasks/update`) |
 | Authority at run time: removal while `input_required` cancels the task | "cancels a task that waits for input when its starter has left" and "stops the Workflow itself between waits …" |
-| Deployed `/mcp`, Claude and ChatGPT screenshots, tag, form | Pending. The live URL goes above after deploy. |
+| Deployed `/mcp`, Claude and ChatGPT screenshots, tag, form | Deployed and pushed, see Live check. The rest is pending. |
 | Reflection | Pending, in my own words. |
 
 ## Tests
 
 On Node 24.22.1, `npm run typecheck` and `npm test` passed with `VITEST_MAX_WORKERS=1`. The full suite ran **88 Workers-runtime, 262 Postgres and 113 widget tests (463 total)**. This step originally added 26 Postgres tests for tasks, 4 Worker tests for the gateway at the door (401 without a token, 403 after removal, discovery, error shapes) and 21 for the widget (8 on its behaviour, 8 accessibility checks and 5 bundle checks).
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 28 tools listed. 36 of 36 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 17 of 17 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order; draft saved; draft is still there on the next call; draft became an order; import queued; queue finished: 2 saved, 1 refused; report started; Workflow waits for approval; Harbor cannot read the report; approved; report published; tool call became a task; task can be followed; Harbor cannot follow it.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 
@@ -88,7 +98,7 @@ The company comes only from the verified token. Every task method goes through t
 
 ## Client support
 
-I could not test any client: the server is not deployed. From the [extension support matrix](https://modelcontextprotocol.io/extensions/client-matrix) as I fetched it on 13 December 2026: **Tasks is listed for Claude (web) and Claude Code, and not for Claude Desktop or ChatGPT.** So after deploy I expect a task in claude.ai, and the fallback tools in Claude Desktop and ChatGPT. I will test each and record it here with `claude.png` and `chatgpt.png`.
+The server is live, but no client has been tested yet. From the [extension support matrix](https://modelcontextprotocol.io/extensions/client-matrix) as I fetched it on 13 December 2026: **Tasks is listed for Claude (web) and Claude Code, and not for Claude Desktop or ChatGPT.** So I expect a task in claude.ai, and the fallback tools in Claude Desktop and ChatGPT. I will test each and record it here with `claude.png` and `chatgpt.png`.
 
 Not built: `notifications/tasks` (a client opts in through `subscriptions/listen` with task IDs; polling is the default), and `tasks/list` and `tasks/result`, which are not part of the 2026-07-28 extension (the result is inside `tasks/get`). The advertised `ttlMs` is seven days; the rows are not deleted.
 

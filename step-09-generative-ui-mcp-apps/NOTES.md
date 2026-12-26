@@ -1,6 +1,6 @@
 # Step 09: Generative UI with MCP Apps — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-09.stockroom-mb237-b.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___
 
@@ -92,12 +92,12 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Item | Evidence |
 | --- | --- |
 | Code in this folder, no secrets | `.dev.vars.example` and `.env.example` hold placeholders. |
-| Deployed, `/mcp` works | Pending. Commands in Deploy. |
+| Deployed, `/mcp` works | Yes. See Live check. |
 | Tenant isolation: widgets show only the signed-in company's data, every tool a widget calls re-checks the caller's company | `test/tenancy/widgets.pg.test.ts` (screens, counts, forged form requests, pages hold no data), `cross-tenant.pg.test.ts`, the data matrix (now probes the form's query), `index.test.ts` (through the real auth path). |
-| Works in Claude | Pending until deployed (`claude.png`). |
-| Works in ChatGPT | Pending until deployed (`chatgpt.png`). |
+| Works in Claude | Pending: `claude.png`. |
+| Works in ChatGPT | Pending: `chatgpt.png`. |
 | Screenshots in the folder | Pending. `widgets/shots/` holds the gallery in a browser, which is not the same thing. |
-| NOTES.md starts with the live URL | Placeholder above, to fill after deploy. |
+| NOTES.md starts with the live URL | Yes. |
 | Reflection | Pending, in my own words. |
 
 ## Tests
@@ -105,6 +105,16 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 On Node 24.22.1, I ran typecheck and the full test suite. All 61 Worker, 158 Postgres and 92 widget tests (311 total) passed. I ran the Postgres and widget suites serially on this machine. Worker tests cover the protected Stockroom invitation path and the closed raw Better Auth route.
 
 The widget tests cover: formatting (USD, JPY, KWD, locale, UTC days, one formatter built once); the shared contracts and per-panel dashboard validation; the orders table (counts agree with rows, sorting, load more, failures, hostile names); the chart (totals, zero-filled months, data table, keyboard, ranking, capped months); the form (receipt only, no receipt, declined, thrown, double submit, validation, focus after success and restart); a real MCP Apps host (theme, locale, style variables, tool results, tool calls); axe; colour contrast of both themes; and the built bundles (self-contained, CSP, size, start without an error).
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 16 tools listed. 32 of 32 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 4 of 4 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 

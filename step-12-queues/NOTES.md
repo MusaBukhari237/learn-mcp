@@ -1,6 +1,6 @@
 # Step 12: Background Work with Queues — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-12.stockroom-mb237-b.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___
 
@@ -78,12 +78,22 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Queue and dead-letter behavior | `cloudflare.config.ts`, `src/import-consumer.ts` and `test/import-consumer.test.ts`. |
 | Failed rows and retry safety | `test/tenancy/imports.pg.test.ts` and `examples/order-import.csv`. |
 | Tenant isolation and run-time authority | Import tests cover a foreign envelope, a foreign owner, unavailable cross-company references, and removal and demotion during a batch. The privilege and data matrix suites include both import tables. |
-| Deployed `/mcp`, Claude and ChatGPT screenshots, push, tag and form | Pending. The live URL goes above after deploy. |
+| Deployed `/mcp`, Claude and ChatGPT screenshots, push, tag and form | Deployed and pushed, see Live check. The rest is pending. |
 | Reflection | Pending, in my own words. |
 
 ## Tests
 
 On Node 24.22.1, I ran typecheck and the full test suite. All 83 Worker, 226 Postgres and 92 widget tests (401 total) passed. The suite includes the import regressions, both queue handlers and the inherited write limit applied to the import tool.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 24 tools listed. 36 of 36 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 9 of 9 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order; draft saved; draft is still there on the next call; draft became an order; import queued; queue finished: 2 saved, 1 refused.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 
@@ -91,7 +101,7 @@ OAuth binds the company to the token. The import ID is matched against the compa
 
 ## Client support
 
-The import uses standard MCP tools. After deploy I will ask both clients to generate and keep an idempotency key before pasting `examples/order-import.csv` into `bulk_import_orders`, then to check the returned ID with `get_import_status` until finished. The expected status is one saved row and three failures. I will capture the import and status in `claude.png` and `chatgpt.png`. The inherited company playbook still has its tool fallback where Skills over MCP is unavailable.
+The import uses standard MCP tools. I will ask both clients to generate and keep an idempotency key before pasting `examples/order-import.csv` into `bulk_import_orders`, then to check the returned ID with `get_import_status` until finished. The expected status is one saved row and three failures. I will capture the import and status in `claude.png` and `chatgpt.png`. The inherited company playbook still has its tool fallback where Skills over MCP is unavailable.
 
 ## Build findings
 

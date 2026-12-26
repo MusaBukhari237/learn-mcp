@@ -1,6 +1,6 @@
 # Step 06: Production data tools on Neon: Hyperdrive, writes and row-level security — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-06.stockroom-mb237.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___
 
@@ -85,15 +85,25 @@ Seed my company with `npm run db:seed -- "<organization-id>" demo-harbor` and a 
 | Item | Evidence |
 | --- | --- |
 | Code in this folder, no secrets | `.dev.vars.example`, `.env.example` and `hyperdrive.example.json` hold placeholders only. `.gitignore` covers `.dev.vars`, `.env` and `hyperdrive.json`. |
-| Deployed, `/mcp` works | Pending. Commands in Deploy. |
+| Deployed, `/mcp` works | Yes. See Live check. |
 | RLS forced on every business table, no BYPASSRLS | `test/postgres/privileges.test.ts` reads `rolbypassrls`, `relrowsecurity`, `relforcerowsecurity`, the policy text, truncate rights, SECURITY DEFINER functions and views. |
 | Data matrix and query check catch each planted bug | `test/postgres/matrix.test.ts` (see Tenant isolation). |
-| Claude and ChatGPT with screenshots | Pending until deployed. `claude.png` and `chatgpt.png` still to come. |
+| Claude and ChatGPT with screenshots | Pending: `claude.png` and `chatgpt.png` from signed-in accounts. |
 | Reflection | Pending, in my own words. |
 
 ## Tests
 
 On Node 24.22.1, I ran typecheck and the full test suite. All 39 Worker and 22 Postgres tests (61 total) passed.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 7 tools listed. 18 of 18 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 4 of 4 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 

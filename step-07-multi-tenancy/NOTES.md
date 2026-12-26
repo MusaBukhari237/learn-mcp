@@ -1,6 +1,6 @@
 # Step 07: Multi-tenant MCP servers and databases — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-07.stockroom-mb237.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___
 
@@ -103,15 +103,25 @@ no verification or invitation mail. The invitee then opens the admin's link.
 | Item | Evidence |
 | --- | --- |
 | Code in this folder, no secrets | `.dev.vars.example`, `.env.example` and `hyperdrive.example.json` hold placeholders. `.gitignore` covers `.dev.vars`, `.env` and `hyperdrive.json`. |
-| Deployed, `/mcp` works | Pending. Commands in Deploy. |
+| Deployed, `/mcp` works | Yes. See Live check. |
 | TENANCY.md | [TENANCY.md](TENANCY.md): comparison, decision, attempts and results. |
 | Cross-tenant suite for a shared-tier and a dedicated-tier company, no tool takes a company or user ID | `test/tenancy/cross-tenant.pg.test.ts` (three companies, both tiers), `data-matrix.pg.test.ts`, `company-tools.test.ts`. |
-| Claude and ChatGPT with screenshots | Pending until deployed: `claude.png` and `chatgpt.png`. |
+| Claude and ChatGPT with screenshots | Pending: `claude.png` and `chatgpt.png` from signed-in accounts. |
 | Reflection | Pending, in my own words. |
 
 ## Tests
 
 On Node 24.22.1, I ran typecheck and the full test suite. All 57 Worker and 83 Postgres tests (140 total) passed.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 12 tools listed. 22 of 22 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 4 of 4 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 

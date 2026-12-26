@@ -1,6 +1,6 @@
 # Step 10: Skills over MCP — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-10.stockroom-mb237-b.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___  
 Defence video: pending
@@ -81,13 +81,13 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Item | Evidence |
 | --- | --- |
 | Code in this folder, no secrets | `.dev.vars.example` and `.env.example` hold placeholders. |
-| Deployed, `/mcp` works | Pending. Commands in Deploy. |
+| Deployed, `/mcp` works | Yes. See Live check. |
 | Shared skill holds no company's data and uses only company-scoped tools | `skills.pg.test.ts` ("holds no company's data", "names only tools this server really offers") |
 | Each company's playbook is listed and served only to that company, through `skills/list`, `skills/get` and `resources/read` | `skills.pg.test.ts` (three companies, each against each of the others, by all three methods, plus guessed addresses) |
 | Per-company results are never cached as public | `skills.pg.test.ts` ("caching"): `cacheScope: "private"`, `ttlMs: 0` |
 | Admin-only tool, limits, company text as data | `skills.pg.test.ts`, `playbook.test.ts` |
-| Works in Claude / in ChatGPT, with screenshots | Pending until deployed. Support status below. |
-| Project defence | Pending. To be recorded after deploy (see the plan below). |
+| Works in Claude / in ChatGPT, with screenshots | Pending: `claude.png` and `chatgpt.png` from signed-in accounts. Support status below. |
+| Project defence | Not recorded yet (see the plan below). |
 | Reflection | Pending, in my own words. |
 
 **Defence plan (not recorded yet).** One tool end to end: `update_company_playbook` from its schema, through the role check and the tenant helper, to the row, and then the same company's `skills/get`. One tenant-isolation decision: the playbook has one address for everyone, the company comes from the token, so the body is chosen by the token and every result is private; the test is `skills.pg.test.ts`. One change I made: I first compared cache scope with the in-memory client and found it speaks the older handshake with no cache fields, so I called the handler with a 2026-07-28 request instead.
@@ -95,6 +95,16 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 ## Tests
 
 On Node 24.22.1, I ran typecheck and the full test suite. All 74 Worker, 198 Postgres and 92 widget tests (364 total) passed. I ran the Postgres and widget suites serially on this machine. The invitation regression tests cover the protected Stockroom path and the closed raw Better Auth route. The skills suite covers routing, caching and the playbook's data boundaries.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 18 tools listed. 34 of 34 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 4 of 4 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 

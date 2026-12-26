@@ -1,6 +1,6 @@
 # Production plan
 
-**Status:** draft, waiting for approval. Nothing has been deployed from it.
+**Status:** draft, waiting for approval. Staging and production are both running with synthetic data so they can be checked.
 
 **Goal.** Run the sales assistant in staging and production so that a mistake in one cannot reach the other's data, jobs or sign-ins.
 
@@ -19,6 +19,6 @@
 
 **Stop if** a cross-tenant check fails, an oracle answer differs, or any resource ID appears in both environments.
 
-**Known costs and limits.** Two environments need two D1 databases and four Hyperdrive configs. The free Hyperdrive allowance is ten configs for the whole account, shared with the other steps.
+**Known costs and limits.** The free plan allows ten Hyperdrive configs per account, shared with the other steps. So the live servers use one config each: both database bindings point at the shared database. The dedicated-database route runs live in step 07 and in the Postgres tests here. A client on the enterprise tier needs the second config back.
 
 **Approval:** pending

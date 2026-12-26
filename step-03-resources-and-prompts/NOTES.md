@@ -81,7 +81,7 @@ Select **No sign in** in the clients.
 
 | Item | Evidence |
 | --- | --- |
-| Fork sync, step code and push | The source and lockfile are in this folder. Sync and push are pending. |
+| Fork sync, step code and push | The source and lockfile are in this folder. Fork synced and pushed. |
 | Secrets | No secret bindings. The KV ID is a placeholder. |
 | Resources and prompt | `src/note-primitives.ts` and `test/primitives.test.ts`. |
 | Notification | Worker test and local HTTP stream verified on create and delete. |

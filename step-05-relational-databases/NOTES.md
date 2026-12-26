@@ -1,6 +1,6 @@
 # Step 05: Relational databases and normal forms with Neon — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-05.stockroom-mb237.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___
 
@@ -149,8 +149,8 @@ one customer two cities.
 | --- | --- |
 | Fork sync, code and push | Step code pushed and fork synced with upstream on 13 December 2026. |
 | No secrets | `.dev.vars.example` has placeholders. The private URLs go in ignored files or Worker secrets. |
-| Live Worker and URL | Deploy commands above. Live check and URL pending. |
-| Migrations | `db/migrations`, `npm run db:migrate` and PGlite tests. Neon run pending. |
+| Live Worker and URL | URL above. See Live check. |
+| Migrations | `db/migrations`, `npm run db:migrate` and PGlite tests. Applied to this step's Neon branch. |
 | Normalization and ER diagram | Walkthrough and diagram above. |
 | Claude and ChatGPT plus screenshots | Use the prompts above and save `claude.png` and `chatgpt.png` after live checks. |
 | Reflection, tag and submission | Reflection pending. Tag and form update pending. |
@@ -158,6 +158,15 @@ one customer two cities.
 ## Tests
 
 On Node 24.22.1, I ran typecheck and the full test suite. All 35 Worker and 5 Postgres tests (40 total) passed.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 4 tools listed. 12 of 12 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 

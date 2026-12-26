@@ -66,7 +66,7 @@ in both clients. Try “Greet Musa using my Stockroom connector.”
 | Item | Evidence |
 | --- | --- |
 | Fork sync | Confirm upstream sync before submission. |
-| Step code and push | `src/`, `test/` and the configs in this step. Push is pending. |
+| Step code and push | `src/`, `test/` and the configs in this step. Pushed. |
 | Secrets | No secret bindings or credentials are needed. |
 | Deployment and endpoint | Local and remote MCP checks passed. |
 | Claude and ChatGPT | Connect and call the tools in both hosts. |

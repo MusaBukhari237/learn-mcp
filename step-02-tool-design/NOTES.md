@@ -67,7 +67,7 @@ URL. Choose **No sign in** and use sample notes.
 
 | Item | Evidence |
 | --- | --- |
-| Fork sync, step code and push | `src/` and `test/` are self-contained. Sync and push are pending. |
+| Fork sync, step code and push | `src/` and `test/` are self-contained. Fork synced and pushed. |
 | Secrets | `cloudflare.config.ts` uses a placeholder KV ID. No credentials are needed. |
 | Notes tools, schemas and annotations | `src/notes-tools.ts`, `src/note-schemas.ts` and `test/index.test.ts`. |
 | Workers KV persistence | `src/notes-store.ts` and the test that writes and reads across MCP requests. |

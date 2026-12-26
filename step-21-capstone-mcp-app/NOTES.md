@@ -1,6 +1,6 @@
 # Step 21 · Stockroom Inventory
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-21.stockroom-mb237.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___  
 Defence video: pending  
@@ -8,7 +8,7 @@ Demo video: pending
 
 A buyer can ask what is low, check incoming stock, draft replenishment for one supplier, request approval and record a full delivery. A manager sees what was approved. No tool contacts a supplier. Only inventory, membership and audit operations are registered.
 
-[Local overview](local-inv.png) · [Local reorder form](local-form.png) · [Pilot proposal](CLIENT.md) · [Risk register](SECURITY.md). The pictures are sample previews. Host evidence, customer feedback, personal reflection, required reading and video links are pending.
+[Inventory preview](../previews/inventory.png) · [Approval preview](../previews/approval.png) · [Pilot proposal](CLIENT.md) · [Risk register](SECURITY.md). The pictures are previews of the real widget with sample data. Host evidence, customer feedback, personal reflection, required reading and video links are pending.
 
 ## Design
 
@@ -47,18 +47,30 @@ Typecheck, architecture and local Cloudflare staging build passed. 14 Workers te
 
 Run from this step with Node 24.22.1 and npm ci, then npm run typecheck and npm test. The test script builds widgets first. The Postgres tests use PGlite with the restricted connector role. Run npm run check:secrets before committing. Run npm run architecture and follow evals/RUNBOOK.md. No paid model run or manual host pass has been recorded.
 
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 16 tools listed. 16 of 16 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 9 of 9 checks passed in a separate test company: reorder draft saved; purchase order recorded; a retry does not create a second one; Harbor cannot approve it; approval asks first, then works; incoming went up, shelf did not; goods received; shelf went up by 5; receiving twice is refused.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
+
 ## Neon verification · 13 December 2026
 
-Applied the migrations to a new Neon project on its own step-21 branch. All seven business tables enforce and force RLS. In a rolled-back SQL smoke test under the restricted connector role, two synthetic companies started at 36 units each. The first had two shortages and a PKR 53,260 replenishment. Repeating the movement insert left its count at 86. The second could not read the order and stayed at 36. This checked database constraints and visibility. The Worker and OAuth flow still need remote verification.
+Applied the migrations to a new Neon project on its own step-21 branch. All seven business tables enforce and force RLS. In a rolled-back SQL smoke test under the restricted connector role, two synthetic companies started at 36 units each. The first had two shortages and a PKR 53,260 replenishment. Repeating the movement insert left its count at 86. The second could not read the order and stayed at 36. This checked database constraints and visibility. The Worker and OAuth flow were checked later, in Live check.
 
 ## Deployment
+
+Staging: https://learn-mcp-step-21-staging.stockroom-mb237.workers.dev/mcp. It has its own D1, KV, Neon branch and secrets, and passed the same reads and isolation checks (16 of 16).
 
 See RELEASE.md for the isolated staging and production resources, release gates and rollback.
 Check for an anonymous 401 and discovery metadata, then complete OAuth, use two companies, repeat the checks in Claude and ChatGPT and record evidence before tagging.
 
 ## Verification evidence
 
-See [VERIFICATION.md](VERIFICATION.md) and the cases in [verification/oracle.md](verification/oracle.md). The browser and oracle runs wait for deployment.
+See [VERIFICATION.md](VERIFICATION.md) and the cases in [verification/oracle.md](verification/oracle.md). The browser and oracle runs need a signed-in person and hand-worked answers.
 
 ## Reflection
 

@@ -1,6 +1,6 @@
 # Step 11: Per-user state with Durable Objects — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-11.stockroom-mb237-b.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___
 
@@ -74,18 +74,28 @@ For the invitation demo, I use a test account whose mailbox a Stockroom operator
 | Item | Evidence |
 | --- | --- |
 | Code in this folder, no secrets | `.dev.vars.example` and `.env.example` hold placeholders. |
-| Deployed, `/mcp` works | Pending. Commands in Deploy. |
+| Deployed, `/mcp` works | Yes. See Live check. |
 | Every Durable Object is named `org:<orgId>:user:<userId>` from the company and user, never tool input | `src/user-state-client.ts`, `drafts.pg.test.ts` ("named from the verified company and user"), the "no tool accepts a company or user ID" test in `cross-tenant.pg.test.ts` (now lists the four draft tools) |
 | Cross-tenant suite still passes | `npm test`: the whole step 7 to 10 suites run unchanged |
 | A cannot reach B's draft | `drafts.pg.test.ts` ("one user's draft is never reachable by another"), `user-state.test.ts` (real object) |
 | Per-user rate limit, exact under simultaneous calls | `user-state.test.ts` (30 simultaneous calls on the real object: exactly 20 allowed), `drafts.pg.test.ts` ("lets exactly 20 of 30 simultaneous calls through") |
 | Alarm clears idle drafts | `user-state.test.ts` runs the real alarm (`runDurableObjectAlarm`) |
-| Works in Claude / in ChatGPT, with screenshots | Pending until deployed. |
+| Works in Claude / in ChatGPT, with screenshots | Pending: `claude.png` and `chatgpt.png` from signed-in accounts. |
 | Reflection | Pending, in my own words. |
 
 ## Tests
 
 On Node 24.22.1, I ran typecheck and the full test suite. All 81 Worker, 218 Postgres and 92 widget tests (391 total) passed. New in this step: `test/tenancy/drafts.pg.test.ts` (16), `test/user-state.test.ts` (7, on the real Durable Object), and the four draft tools in the "no tool accepts a company or user ID" list.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 22 tools listed. 36 of 36 calls passed across two sample companies. Each company's own names appeared in its answers and never in the other's.
+- **Writes and background work:** 7 of 7 checks passed in a separate test company: order recorded; a customer that is not theirs is refused; a company in the input is refused; Harbor does not see the order; draft saved; draft is still there on the next call; draft became an order.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 

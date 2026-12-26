@@ -1,6 +1,6 @@
 # Step 04: Adding Authentication — notes
 
-Live server: pending deployment  
+Live server: https://learn-mcp-step-04.stockroom-mb237.workers.dev/mcp  
 Route: FDE Hackathon  
 Hours: in class ___ · at home ___ · total ___  
 Defence video: pending
@@ -112,13 +112,13 @@ The authorization-server metadata is at `/.well-known/oauth-authorization-server
 
 | Item | Evidence |
 | --- | --- |
-| Fork sync, source and push | Source and migrations are in this folder. Sync and push are pending. |
+| Fork sync, source and push | Source and migrations are in this folder. Fork synced and pushed. |
 | Secrets | `.dev.vars.example` contains the placeholder. The real value belongs in an ignored file locally and a Worker secret in production. |
 | OAuth, company selection and discovery | `src/auth.ts`, `src/auth-pages.ts`, `src/company-selection.ts`, and the two auth integration suites. |
 | Per-user KV and admin tool | `src/notes-store.ts` and `src/tenant.ts`; tests cover cross-user/company tools and resources, demotion and removal. |
-| Deploy, working Claude and working ChatGPT | Provision and test both live clients after deployment. |
+| Deploy, working Claude and working ChatGPT | Deployed, see Live check. Claude and ChatGPT are still to be tested. |
 | Defence video and screenshots | Record the defence and capture `claude.png` and `chatgpt.png` showing sign-in and use of personal notes. |
-| Live URL and reflection | URL placeholder above and reflection pending. |
+| Live URL and reflection | Live URL above and reflection pending. |
 | Tag and submission | Create `step-04-done` and update the form after verification. |
 
 ## Tests
@@ -127,6 +127,16 @@ On Node 24.22.1, I ran typecheck and the full test suite. All 37 Worker tests pa
 company selection, consent, token exchange, notes lifecycle and member list
 smoke test. I applied all three migrations with the local D1 CLI.
 The production Vite build passed locally.
+
+## Live check · 26 December 2026
+
+Run against the deployed Worker over Streamable HTTP, after signing in through its own sign-in, company and consent pages.
+
+- **Strangers:** no token and a forged token both get 401, and the discovery documents agree with each other.
+- **Reads:** 5 tools listed. 4 of 4 calls passed across two sample companies.
+- **Writes and background work:** 4 of 4 checks passed in a separate test company: note saved; note read back; another company cannot read it; note deleted.
+- **Free plan:** requests are answered inside a Durable Object ([`src/request-runner.ts`](src/request-runner.ts)), because sign-in went over the free plan's 10 ms of CPU per Worker request.
+- **Not covered:** choosing the tool. That needs Claude and ChatGPT.
 
 ## Tenant isolation
 
