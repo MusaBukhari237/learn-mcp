@@ -44,4 +44,7 @@ it("copies the demo into a named company and can be retried", async () => {
   await db.transaction((tx) => seedDemo(tx, "demo-harbor", "signed-in-company"));
   await db.transaction((tx) => seedDemo(tx, "demo-harbor", "signed-in-company"));
   expect(await compareDesigns(db, "signed-in-company")).toEqual(await compareDesigns(db, "demo-harbor"));
+  // Search by meaning embeds the description, so a seeded company must have the same ones.
+  const descriptions = async (org: string) => (await db.query("SELECT product_id, description FROM products WHERE org_id = $1 ORDER BY product_id", [org])).rows;
+  expect(await descriptions("signed-in-company")).toEqual(await descriptions("demo-harbor"));
 });

@@ -7,10 +7,12 @@ export default defineConfig(({ mode }) => ({
     name: "learn-mcp-step-12",
     entrypoint,
     compatibilityDate: "2026-12-12",
-    // One Durable Object class, with SQLite-backed storage. It lives in this same Worker, so the code reaches it
-    // through ctx.exports (exports.UserState from "cloudflare:workers"), and this entry is what creates the namespace.
+    // Durable Object classes, with SQLite-backed storage. They live in this same Worker, so the code reaches them
+    // through ctx.exports (exports.UserState from "cloudflare:workers"), and this entry is what creates each namespace.
     exports: {
       UserState: exports.durableObject({ storage: "sqlite" }),
+      // Hashes passwords. A Durable Object gets 30 seconds of CPU; a free-plan request gets 10 ms.
+      PasswordHasher: exports.durableObject({ storage: "sqlite" }),
     },
     triggers: [
       triggers.queue({ name: importQueueName, maxBatchSize: 5, maxBatchTimeout: 2, maxRetries: 4, retryDelay: 10, deadLetterQueue: importDlqName }),

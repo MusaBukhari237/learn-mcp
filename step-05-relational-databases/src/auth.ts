@@ -24,6 +24,8 @@ export function isPublicAuthPath(path: string) {
 export const salesScope = "mcp:sales";
 
 type FindMembership = (userId: string, orgId: string) => Promise<Principal | null>;
+/** Where passwords are hashed. The Worker passes password-hasher.ts; without it Better Auth hashes in place. */
+type Passwords = NonNullable<NonNullable<BetterAuthOptions["emailAndPassword"]>["password"]>;
 type FindCompany = (sessionId: string, query: string) => Promise<string | null>;
 
 export function configuredOrigin(value: string | undefined) {
@@ -43,6 +45,7 @@ export function buildAuth(
   secret: string,
   findMembership: FindMembership,
   findCompany: FindCompany,
+  passwords?: Passwords,
 ) {
   const resource = `${origin}/mcp`;
   async function selectedCompany(sessionId: string, userId: string) {
@@ -73,7 +76,7 @@ export function buildAuth(
         }
       }),
     },
-    emailAndPassword: { enabled: true, minPasswordLength: 12 },
+    emailAndPassword: { enabled: true, minPasswordLength: 12, password: passwords },
     session: { cookieCache: { enabled: false } },
     rateLimit: { enabled: true, storage: "database" },
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
@@ -117,7 +120,7 @@ export function buildAuth(
   });
 }
 
-export function createAuth(db: D1Database, origin: string, secret: string | undefined) {
+export function createAuth(db: D1Database, origin: string, secret: string | undefined, passwords?: Passwords) {
   if (!secret || secret.length < 32 || secret.startsWith("replace-me")) {
     throw new Error("Set BETTER_AUTH_SECRET to a randomly generated value of at least 32 characters.");
   }
@@ -127,6 +130,7 @@ export function createAuth(db: D1Database, origin: string, secret: string | unde
     secret,
     (userId, orgId) => getPrincipal(db, userId, orgId),
     (sessionId, query) => readCompany(db, sessionId, query),
+    passwords,
   );
 }
 

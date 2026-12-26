@@ -1,6 +1,6 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "agents/mcp/server";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 import { isPublicAuthPath, configuredOrigin, createAuth, salesScope } from "./auth";
 import { authUiScript, isAuthPage, renderAuthPage, renderInvitationPage, selectCompany } from "./auth-pages";
@@ -9,6 +9,10 @@ import { acceptInvitation } from "./invitations";
 import { buildServer } from "./server";
 import { getPrincipal, tenantContextSchema, withRequestId } from "./tenant";
 import { tenantDb } from "./tenant-router";
+import { passwordsIn } from "./password-hasher";
+
+// Hashes passwords outside the request's small CPU allowance (see password-hasher.ts and cloudflare.config.ts).
+export { PasswordHasher } from "./password-hasher";
 
 const claimsSchema = z.object({
   sub: z.string().min(1),
@@ -28,7 +32,7 @@ const handler = createMcpHandler(({ authInfo }) => {
     withCompany: tenantDb(env, ctx),
     cache: env.SETTINGS_KV,
     registerMembership: (server) => registerCompanyTools(
-      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET), origin,
+      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher)), origin,
     ),
   });
 }, { route: "/mcp", corsOptions: false });
@@ -66,7 +70,7 @@ export default {
     let auth: ReturnType<typeof createAuth>;
     try {
       origin = configuredOrigin(env.BETTER_AUTH_URL);
-      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET);
+      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher));
     } catch (error) {
       console.error(error instanceof Error ? error.message : "Authentication setup failed.");
       return new Response("Authentication is unavailable.", { status: 503 });

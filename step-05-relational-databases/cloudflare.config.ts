@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, exports } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig(({ mode }) => ({
@@ -6,6 +6,10 @@ export default defineConfig(({ mode }) => ({
     name: "learn-mcp-step-05",
     entrypoint,
     compatibilityDate: "2026-12-12",
+    exports: {
+      // Hashes passwords. A Durable Object gets 30 seconds of CPU; a free-plan request gets 10 ms.
+      PasswordHasher: exports.durableObject({ storage: "sqlite" }),
+    },
     env: {
       DATABASE_URL: bindings.secret(),
       AUTH_DB: bindings.d1({

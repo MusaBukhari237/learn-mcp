@@ -1,7 +1,7 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 import { isPublicAuthPath, configuredOrigin, createAuth, notesScope } from "./auth";
 import { authUiScript, isAuthPage, renderAuthPage, selectCompany } from "./auth-pages";
@@ -9,6 +9,10 @@ import { registerNotePrompt, registerNoteResources } from "./note-primitives";
 import { NotesStore } from "./notes-store";
 import { registerNotesTools } from "./notes-tools";
 import { getPrincipal, notePrefix, principalSchema, registerCompanyMembers } from "./tenant";
+import { passwordsIn } from "./password-hasher";
+
+// Hashes passwords outside the request's small CPU allowance (see password-hasher.ts and cloudflare.config.ts).
+export { PasswordHasher } from "./password-hasher";
 
 const claimsSchema = z.object({
   sub: z.string().min(1),
@@ -67,7 +71,7 @@ export default {
     let auth: ReturnType<typeof createAuth>;
     try {
       origin = configuredOrigin(env.BETTER_AUTH_URL);
-      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET);
+      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher));
     } catch (error) {
       console.error(error instanceof Error ? error.message : "Authentication setup failed.");
       return new Response("Authentication is unavailable.", { status: 503 });

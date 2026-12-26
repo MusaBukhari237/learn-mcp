@@ -11,8 +11,10 @@ import { buildServer } from "./server";
 import { getPrincipal, tenantContextSchema, withRequestId } from "./tenant";
 import { tenantDb } from "./tenant-router";
 import { userStateFor } from "./user-state-client";
+import { passwordsIn } from "./password-hasher";
 
-// The Durable Object class is part of this Worker, so it is exported from the entry module (and declared in cloudflare.config.ts).
+// The Durable Object classes are part of this Worker, so they are exported from the entry module (and declared in cloudflare.config.ts).
+export { PasswordHasher } from "./password-hasher";
 export { UserState } from "./user-state";
 
 const claimsSchema = z.object({
@@ -36,7 +38,7 @@ const handler = createMcpHandler(({ authInfo }) => {
     // The user's own object, named org:<orgId>:user:<userId> from the verified token, never from tool input.
     userState: userStateFor(exports.UserState, ctx),
     registerMembership: (server) => registerCompanyTools(
-      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET), origin,
+      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher)), origin,
     ),
   });
 }, { route: "/mcp", corsOptions: false });
@@ -74,7 +76,7 @@ export default {
     let auth: ReturnType<typeof createAuth>;
     try {
       origin = configuredOrigin(env.BETTER_AUTH_URL);
-      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET);
+      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher));
     } catch (error) {
       console.error(error instanceof Error ? error.message : "Authentication setup failed.");
       return new Response("Authentication is unavailable.", { status: 503 });

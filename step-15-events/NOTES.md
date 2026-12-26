@@ -11,7 +11,7 @@ Two events, `order.created` (order ID, total in minor units, the customer's busi
 
 - `events/list`, `events/poll`, `events/subscribe` and `events/unsubscribe`, answered in `src/events-gateway.ts`.
 - Every event is written to an **outbox** table (`event_outbox`) in the same transaction as the order that caused it, by every path that saves an order: `create_order`, `submit_draft` and the CSV import. A rolled-back order leaves no event, and a committed order cannot lose one.
-- A publisher turns unpublished events into **queue messages**, one for each (event, subscriber), right after the order is saved and again from a five-minute schedule. A consumer sends one signed POST for one message. A slow or broken client slows only its own message, and `create_order` never contacts a webhook.
+- A publisher turns unpublished events into **queue messages**, one for each (event, subscriber), right after the order is saved and again from a schedule that runs every six hours. A consumer sends one signed POST for one message. A slow or broken client slows only its own message, and `create_order` never contacts a webhook.
 - `list_recent_events` is the fallback for a client without the extension: the same events, newest first, with a cursor to pass as `after` next time.
 - `examples/event-flow.md` shows how an event leads the model to a report task and to a screen. `examples/webhook-receiver.ts` is a small receiver for trying webhooks.
 

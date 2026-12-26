@@ -15,10 +15,12 @@ export default defineConfig(({ mode }) => {
     entrypoint,
     observability: { enabled: true, logs: { enabled: true }, traces: { enabled: true, headSamplingRate: 0.1 } },
     compatibilityDate: "2026-12-13",
-    // One Durable Object class, with SQLite-backed storage. It lives in this same Worker, so the code reaches it
-    // through ctx.exports (exports.UserState from "cloudflare:workers"), and this entry is what creates the namespace.
+    // Durable Object classes, with SQLite-backed storage. They live in this same Worker, so the code reaches them
+    // through ctx.exports (exports.UserState from "cloudflare:workers"), and this entry is what creates each namespace.
     exports: {
       UserState: exports.durableObject({ storage: "sqlite" }),
+      // Hashes passwords. A Durable Object gets 30 seconds of CPU; a free-plan request gets 10 ms.
+      PasswordHasher: exports.durableObject({ storage: "sqlite" }),
       // One object for each company, named org:<orgId>: its webhook subscriptions (step 15).
       CompanyEvents: exports.durableObject({ storage: "sqlite" }),
       GenerateSalesReport: exports.workflow({ name: reportWorkflowName + suffix }),
@@ -30,7 +32,8 @@ export default defineConfig(({ mode }) => {
       triggers.queue({ name: eventQueueName + suffix, maxBatchSize: 10, maxBatchTimeout: 2, maxRetries: 6, retryDelay: 30, deadLetterQueue: eventDlqName + suffix }),
       triggers.queue({ name: eventDlqName + suffix, maxBatchSize: 10, maxBatchTimeout: 2, maxRetries: 3, retryDelay: 60 }),
       // Publishes any event that was saved but not sent. The outbox makes a missed send harmless; this makes it short.
-      triggers.scheduled({ schedule: "*/5 * * * *" }),
+      // Every six hours, not every few minutes: each run wakes Neon, and the free plan has a monthly compute allowance.
+      triggers.scheduled({ schedule: "0 */6 * * *" }),
     ],
     env: {
       RESOURCE_SUFFIX: bindings.text(suffix || "production"),
