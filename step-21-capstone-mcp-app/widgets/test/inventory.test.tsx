@@ -49,3 +49,11 @@ it("walks through pending, approved and received in the isolated sample",async()
  fireEvent.click(screen.getByText("Reset"));
  expect(screen.getByText("2 SKUs")).toBeVisible();
 });
+
+it("names the products on an order and falls back to the code",()=>{
+ const poId="2b1783fc-5f95-4625-8f5f-f41ee6106b10";
+ const orders=[{poId,supplier:"WEST",status:"pending" as const,note:"",lines:[{sku:"TEA",quantity:4,price:2500},{sku:"GONE",quantity:1,price:100}]}];
+ render(<Inventory {...props} orders={orders} view="purchase"/>);
+ expect(screen.getByText("Tea")).toBeVisible();expect(screen.getByText("GONE")).toBeVisible();
+ expect(screen.getByText("Order 2b1783fc")).toBeVisible();expect(screen.getByText(poId)).toBeInTheDocument();
+});

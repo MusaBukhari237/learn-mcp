@@ -14,9 +14,9 @@ A buyer has four packs of tea, 32 already on the way and a target of 36. A reord
 
 | | |
 |---|---|
-| ![A purchase order waiting for a manager](previews/approval.png) | ![A sales dashboard with figures, a breakdown and a chart](previews/dashboard.png) |
+| ![A purchase order waiting for a manager](previews/approval.png) | ![A sales dashboard with two figures, a breakdown and an honest gap](previews/dashboard.png) |
 | **Nothing is ordered without a manager.** Stock moves once, when the goods arrive. | **The question decides the screen.** When there is too little data, it says so. |
-| ![An orders table and an order form](previews/orders.png) | ![A sales report waiting for approval, then published](previews/report.png) |
+| ![An orders table and an order form](previews/orders.png) | ![A sales report asking before a big job, then waiting for approval](previews/report.png) |
 | **Orders inside the chat.** The server checks the company, prices and total. | **Long work waits for a person.** The report publishes only after approval. |
 
 These are previews of the real widgets with sample data, captured in a browser. They are not Claude or ChatGPT screenshots.

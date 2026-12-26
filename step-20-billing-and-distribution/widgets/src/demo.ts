@@ -77,10 +77,10 @@ export const reportConfirming: ReportStatusResult = { ...reportBase, phase: 'awa
 export const reportApproving: ReportStatusResult = { ...reportBase, phase: 'awaiting_approval' }
 export const reportCancelled: ReportStatusResult = { ...reportBase, phase: 'cancelled', error: 'The task was cancelled by request.' }
 export const reportPublished: ReportStatusResult = {
-  ...reportBase, phase: 'published', approvalRecorded: true,
+  ...reportBase, from: '2025-10', to: '2026-02', phase: 'published', approvalRecorded: true,
   summary: {
     orderCount: 1240, totalMinor: '48250000',
-    monthly: ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02'].map((key, i) => ({ key, totalMinor: String((9 + i * 1.5) * 100000 * 10) })),
+    monthly: ['2025-10', '2025-11', '2025-12', '2026-01', '2026-02'].map((key, i) => ({ key, totalMinor: String(7650000 + i * 1000000) })),
     topProducts: [{ key: 'CF-014', totalMinor: '15500000' }, { key: 'TE-203', totalMinor: '9100000' }],
     topCustomers: [{ key: 'juniper-market', totalMinor: '12000000' }, { key: 'northstar-grocers', totalMinor: '8800000' }],
   },

@@ -68,8 +68,8 @@ export function Inventory({app,...initial}:Screen & {app:Pick<App,"callServerToo
     <small>Internal request only. No message is sent to the supplier.</small>
    </form>:<p>No products are available.</p>)}
   {view==="purchase"&&(!orders.length?<p>No purchase orders yet.</p>:orders.map(o=><section key={o.poId}>
-   <div className="actions"><strong>{o.supplier}</strong><b className={o.status==="pending"?"low":"ok"}>{o.status}</b></div><small>{o.poId}</small>
-   {o.lines.map(l=><div className="entry" key={l.sku}>{l.sku} × {l.quantity}<strong>{money(l.quantity*l.price)}</strong></div>)}
+   <div className="actions"><strong>{o.supplier}</strong><b className={o.status==="pending"?"low":"ok"}>{o.status}</b></div><details><summary>Order {o.poId.slice(0,8)}</summary><small>{o.poId}</small></details>
+   {o.lines.map(l=><div className="entry" key={l.sku}><span>{products.find(p=>p.sku===l.sku)?.name??l.sku}<small>{l.sku} · {l.quantity} at {money(l.price)}</small></span><strong>{money(l.quantity*l.price)}</strong></div>)}
    <div className="valuation">Total <strong>{money(o.lines.reduce((s,l)=>s+l.price*l.quantity,0))}</strong></div>
    {o.note&&<p>Internal note · {o.note}</p>}{(o.status==="pending"||o.status==="approved")&&<small>Ask a manager in chat to {o.status==="pending"?"approve":"receive"} this order.</small>}
   </section>))}
