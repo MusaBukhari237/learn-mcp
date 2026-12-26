@@ -3,7 +3,8 @@ import {connectPostgres,forTenant,lookupBillingRoute,type CompanySql} from "./db
 import {z} from "zod";
 
 export async function checkout(db:CompanySql,key:string,origin:string,plan:"team"|"scale"){
- if(!key?.startsWith("sk_test_"))throw Error("Sandbox required");
+ // Test mode only: a secret (sk), restricted (rk) or unclaimed-sandbox (rkcs) key. A live key is refused.
+ if(!/^(sk|rk|rkcs)_test_/.test(key??""))throw Error("Sandbox required");
  const body=new URLSearchParams({mode:"subscription",success_url:origin+"/billing/return",cancel_url:origin+"/billing/return",
  "line_items[0][quantity]":"1","line_items[0][price_data][currency]":"usd",
  "line_items[0][price_data][unit_amount]":plan==="team"?"2900":"7900",

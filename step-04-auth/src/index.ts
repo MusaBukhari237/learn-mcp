@@ -1,7 +1,7 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
-import { env, exports } from "cloudflare:workers";
+import { DurableObject, env, exports } from "cloudflare:workers";
 import { z } from "zod";
 import { isPublicAuthPath, configuredOrigin, createAuth, notesScope } from "./auth";
 import { authUiScript, isAuthPage, renderAuthPage, selectCompany } from "./auth-pages";
@@ -9,10 +9,7 @@ import { registerNotePrompt, registerNoteResources } from "./note-primitives";
 import { NotesStore } from "./notes-store";
 import { registerNotesTools } from "./notes-tools";
 import { getPrincipal, notePrefix, principalSchema, registerCompanyMembers } from "./tenant";
-import { passwordsIn } from "./password-hasher";
-
-// Hashes passwords outside the request's small CPU allowance (see password-hasher.ts and cloudflare.config.ts).
-export { PasswordHasher } from "./password-hasher";
+import { inRunner } from "./request-runner";
 
 const claimsSchema = z.object({
   sub: z.string().min(1),
@@ -53,7 +50,7 @@ function privateResponse(response: Response) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-export default {
+const app = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -71,7 +68,7 @@ export default {
     let auth: ReturnType<typeof createAuth>;
     try {
       origin = configuredOrigin(env.BETTER_AUTH_URL);
-      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher));
+      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET);
     } catch (error) {
       console.error(error instanceof Error ? error.message : "Authentication setup failed.");
       return new Response("Authentication is unavailable.", { status: 503 });
@@ -110,3 +107,10 @@ export default {
     return privateResponse(await protectedRequest(request));
   },
 } satisfies ExportedHandler<Env>;
+
+/** Runs a whole request, because the free plan's CPU allowance for a Worker is too small (see request-runner.ts). It stores nothing. */
+export class RequestRunner extends DurableObject<Env> {
+  answer(request: Request) { return app.fetch(request, this.env); }
+}
+
+export default { ...app, fetch: (request: Request): Promise<Response> => inRunner(exports.RequestRunner, request) } satisfies ExportedHandler<Env>;

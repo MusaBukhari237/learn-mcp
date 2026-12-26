@@ -1,7 +1,7 @@
 import { queueSuffix } from "./resource-names";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "agents/mcp/server";
-import { env, exports, tracing } from "cloudflare:workers";
+import { DurableObject, env, exports, tracing } from "cloudflare:workers";
 import { z } from "zod";
 import { authBasePath, configuredOrigin, createAuth } from "./auth";
 import { checkRegistration, isExposedAuthRoute, registrationPath } from "./auth-routes";
@@ -23,10 +23,9 @@ import { handleTaskRequest } from "./tasks-gateway";
 import { getPrincipal, tenantContextSchema, withRequestId } from "./tenant";
 import { tenantDb } from "./tenant-router";
 import { userStateFor } from "./user-state-client";
-import { passwordsIn } from "./password-hasher";
+import { inRunner } from "./request-runner";
 
 // The Durable Object classes are part of this Worker, so they are exported from the entry module (and declared in cloudflare.config.ts).
-export { PasswordHasher } from "./password-hasher";
 export { UserState } from "./user-state";
 export { CompanyEvents } from "./company-events";
 export { GenerateSalesReport } from "./report-workflow";
@@ -68,7 +67,7 @@ const handler = createMcpHandler(({ authInfo }) => {
     authority: (userId) => getPrincipal(env.AUTH_DB, userId, ctx.orgId),
     confirmationSecret: env.CONFIRMATION_SECRET,
     registerMembership: (server) => registerCompanyTools(
-      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher)), origin,
+      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET), origin,
     ),
   });
 }, { route: "/mcp", corsOptions: false });
@@ -86,7 +85,7 @@ function privateResponse(response: Response) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-export default {
+const app = {
   // Order imports and event deliveries each have their own queue.
   queue: (batch: MessageBatch<unknown>, env: Env): Promise<void> =>
     batch.queue === eventQueueName + queueSuffix(env) || batch.queue === eventDlqName + queueSuffix(env) ? consumeEventDeliveries(batch, env) : consumeImports(batch, env),
@@ -110,7 +109,7 @@ export default {
     let auth: ReturnType<typeof createAuth>;
     try {
       origin = configuredOrigin(env.BETTER_AUTH_URL);
-      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher));
+      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET);
     } catch (error) {
       console.error(error instanceof Error ? error.message : "Authentication setup failed.");
       return new Response("Authentication is unavailable.", { status: 503 });
@@ -190,3 +189,10 @@ export default {
     return privateResponse(await protectedRequest(request));
   },
 } satisfies ExportedHandler<Env>;
+
+/** Runs a whole request, because the free plan's CPU allowance for a Worker is too small (see request-runner.ts). It stores nothing. */
+export class RequestRunner extends DurableObject<Env> {
+  answer(request: Request) { return app.fetch(request, this.env); }
+}
+
+export default { ...app, fetch: (request: Request): Promise<Response> => inRunner(exports.RequestRunner, request) } satisfies ExportedHandler<Env>;

@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import { z } from "zod";
 import worker from "../src/index";
@@ -14,7 +13,7 @@ export const fullScope = "mcp:sales mcp:sales:write mcp:admin offline_access";
 export function http(route: string, init?: RequestInit) {
   const headers = new Headers(init?.headers);
   if (!headers.has("cf-connecting-ip")) headers.set("cf-connecting-ip", "192.0.2.40");
-  return worker.fetch(new Request(new URL(route, origin), { ...init, headers }), env);
+  return worker.fetch(new Request(new URL(route, origin), { ...init, headers }));
 }
 
 export function authPost(route: string, body: unknown, cookie?: string, ip?: string) {
@@ -166,7 +165,7 @@ export function mcpRequest(token: string | undefined, method: string, params?: R
   const request = rpcRequest(method, params, 1, origin, capabilities);
   request.headers.set("host", new URL(origin).host);
   if (token) request.headers.set("authorization", `Bearer ${token}`);
-  return worker.fetch(request, env);
+  return worker.fetch(request);
 }
 
 export const tool = (token: string, name: string, args: Record<string, unknown> = {}) =>

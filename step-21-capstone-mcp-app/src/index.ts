@@ -1,6 +1,6 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "agents/mcp/server";
-import { env, exports, tracing } from "cloudflare:workers";
+import { DurableObject, env, exports, tracing } from "cloudflare:workers";
 import { z } from "zod";
 import { authBasePath, configuredOrigin, createAuth } from "./auth";
 import { checkRegistration, isExposedAuthRoute, registrationPath } from "./auth-routes";
@@ -13,10 +13,9 @@ import { buildServer } from "./server";
 import { getPrincipal, tenantContextSchema, withRequestId } from "./tenant";
 import { tenantDb } from "./tenant-router";
 import { userStateFor } from "./user-state-client";
-import { passwordsIn } from "./password-hasher";
+import { inRunner } from "./request-runner";
 
 // The Durable Object classes are part of this Worker, so they are exported from the entry module (and declared in cloudflare.config.ts).
-export { PasswordHasher } from "./password-hasher";
 export { UserState } from "./user-state";
 const claimsSchema = z.object({
   sub: z.string().min(1),
@@ -36,7 +35,7 @@ const handler = createMcpHandler(({ authInfo }) => {
     state:userStateFor(exports.UserState,ctx),current:()=>getPrincipal(env.AUTH_DB,ctx.userId,ctx.orgId),
     confirmationSecret: env.CONFIRMATION_SECRET,
     registerMembership: (server) => registerCompanyTools(
-      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher)), origin,
+      server, ctx, env.AUTH_DB, () => createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET), origin,
     ),
   });
 }, { route: "/mcp", corsOptions: false });
@@ -54,7 +53,7 @@ function privateResponse(response: Response) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-export default {
+const app = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -74,7 +73,7 @@ export default {
     let auth: ReturnType<typeof createAuth>;
     try {
       origin = configuredOrigin(env.BETTER_AUTH_URL);
-      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET, passwordsIn(exports.PasswordHasher));
+      auth = createAuth(env.AUTH_DB, origin, env.BETTER_AUTH_SECRET);
     } catch (error) {
       console.error(error instanceof Error ? error.message : "Authentication setup failed.");
       return new Response("Authentication is unavailable.", { status: 503 });
@@ -139,3 +138,10 @@ export default {
     return privateResponse(await protectedRequest(request));
   },
 } satisfies ExportedHandler<Env>;
+
+/** Runs a whole request, because the free plan's CPU allowance for a Worker is too small (see request-runner.ts). It stores nothing. */
+export class RequestRunner extends DurableObject<Env> {
+  answer(request: Request) { return app.fetch(request, this.env); }
+}
+
+export default { ...app, fetch: (request: Request): Promise<Response> => inRunner(exports.RequestRunner, request) } satisfies ExportedHandler<Env>;

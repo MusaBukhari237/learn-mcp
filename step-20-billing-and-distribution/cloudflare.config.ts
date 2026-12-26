@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => {
     exports: {
       MonthlyUsage: exports.durableObject({storage:"sqlite"}),
       UserState: exports.durableObject({ storage: "sqlite" }),
-      // Hashes passwords. A Durable Object gets 30 seconds of CPU; a free-plan request gets 10 ms.
-      PasswordHasher: exports.durableObject({ storage: "sqlite" }),
+      // Answers each request. A Durable Object gets 30 seconds of CPU; a free-plan Worker gets 10 ms (src/request-runner.ts).
+      RequestRunner: exports.durableObject({ storage: "sqlite" }),
       // One object for each company, named org:<orgId>: its webhook subscriptions (step 15).
       CompanyEvents: exports.durableObject({ storage: "sqlite" }),
       GenerateSalesReport: exports.workflow({ name: reportWorkflowName + suffix }),
