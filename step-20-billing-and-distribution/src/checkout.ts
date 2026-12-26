@@ -10,7 +10,8 @@ export async function checkout(db:CompanySql,key:string,origin:string,plan:"team
  "line_items[0][price_data][unit_amount]":plan==="team"?"2900":"7900",
  "line_items[0][price_data][recurring][interval]":"month",
  "line_items[0][price_data][product_data][name]":"Stockroom "+plan});
- const response=await fetch("https://api.stripe.com/v1/checkout/sessions",{method:"POST",redirect:"error",
+ // "manual", not "error": this compatibility date has no "error" mode, and a redirect is refused by the ok check.
+ const response=await fetch("https://api.stripe.com/v1/checkout/sessions",{method:"POST",redirect:"manual",
    headers:{authorization:"Bearer "+key},body,signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw Error("Checkout unavailable");
  const session=z.object({id:z.string().startsWith("cs_test_"),url:z.string().startsWith("https://checkout.stripe.com/"),livemode:z.literal(false)}).parse(await response.json());
